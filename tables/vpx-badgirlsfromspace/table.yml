@@ -1,12 +1,12 @@
 ---
 backglassVPSId: "1KqhCCepwq"
 backglassChecksum: "E872046CF242EEF62BBB311DC07C8900"
-backglassNotes: "Backglass included in the table.zip"
+backglassNotes: "Use the same table .zip - do not extract"
 fps: 60
 romChecksum: "D60A136E9538FC6FB5310746663E7205"
 romNotes: "Download - flight2k.zip"
 romVPSId: "NxOR9wkIdj"
-tableNotes: "Download - Bad Girls from Space (PEandS1Ws Mod 2026).zip, Version 1.0"
+tableNotes: "Download - Bad Girls from Space (PEandS1Ws Mod 2026).zip, v1.0 - Use the .zip in both the table and backglass boxes"
 tableVPSId: "BtBYgrJljk"
 tagline: "Incoming Signal: The Bad Girls have landed"
 testers:
@@ -14,7 +14,6 @@ testers:
   - "pointdablame"
 vpxChecksum:
   - "A5D291ADD1BE2B33D1A3D39A4D6D0467"
-  - "3BDA7A482654F795486EED9ABED4152D"
 vpxVPSId: "3wY0nQ_K8f"
 vpxArchiveFormat: "zip"
 vpxExtractExtra:
