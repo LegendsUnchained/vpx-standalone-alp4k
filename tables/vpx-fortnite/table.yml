@@ -1,5 +1,5 @@
 ---
-backglassVPSId: "t0x_fkVach"
+backglassBundled: true
 backglassChecksum: "938edf1853a9ad443bcce8f402b410d3"
 backglassNotes: "Found in the table download"
 fps: 60
@@ -14,9 +14,9 @@ testers:
   - "Coffee Joe"
   - "Dasme"
 vpxVPSId: "Q8DOi1_yat"
-vpxChecksum:                                    
-   - "8CB873F815F86CC2D94C476E10C2E314"
-   - "1CD6E41B2E6718DD950D9616263326A9"
+vpxChecksum:
+  - "8CB873F815F86CC2D94C476E10C2E314"
+  - "1CD6E41B2E6718DD950D9616263326A9"
 tableNotes: "Download 1.01 VR.rar"
 vpxArchiveFormat: "rar"
 vpxExtractExtra:
