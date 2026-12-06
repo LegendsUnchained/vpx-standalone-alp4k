@@ -6,11 +6,11 @@ fps: 60
 romChecksum: "E84A5BFA61A5A37F1CDD18F4B66461D7"
 romNotes: "Download 'lsrcu_l2.zip'"
 romVPSId: "UHVQoFXG"
-tableNotes: "Download 'Laser Cue (Williams 1984) 3.0.0 w nvram.zip'"
+tableNotes: "Download 'Laser Cue (Williams 1984) 3.0.2 w nvram.zip'"
 tableVPSId: "T-J-s42u"
 testers:
   - "PBW23"
   - "Miku"
   - "Rocjr73"
-vpxChecksum: "F6C9CEC36775436984333A9B5D3A5825"
+vpxChecksum: "8ACEDB12C0AE0F184649A00622B572B5"
 vpxVPSId: "PCt3IrcAE2"
