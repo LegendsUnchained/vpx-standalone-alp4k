@@ -4806,7 +4806,7 @@ Sub kickBallOut
         '    PlaySoundAt "fx_popper", HellHouse
         PlaySoundAt SoundFXDOF("fx_popper", 111, DOFPulse, DOFcontactors), HellHouse
         HellHouse.CreateSizedBallWithMass BallSize / 2, BallMass
-        HellHouse.kick 164, 30, 1
+        HellHouse.kick 166, 20, 0
         Flashforms li070, 500, 50, 0
         Flashforms flasher012, 500, 50, 0
         vpmtimer.addtimer 350, "kickBallOut '" 'kick out the rest of the balls, if any
