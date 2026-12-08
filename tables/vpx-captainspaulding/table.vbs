@@ -143,6 +143,12 @@ Dim TiltSensitivity
 Dim Tilted
 Dim TotalGamesPlayed
 Dim mBalls2Eject
+Dim CPBallEnding, CPBonusStarted, CPBonusAdvanced
+Dim CPMysteryLit(4), CPExtraLit(4), CPSpecialLit(4)
+Dim CPAutoPending, CPReleasePending, CPModePending
+Dim CPGeneration, CPVoice, CPVoiceUntil
+CPGeneration = 0
+CPVoice = ""
 Dim SkillshotValue(4)
 Dim SuperSkillshotValue(4)
 Dim bAutoPlunger
@@ -191,6 +197,7 @@ InitFrameTime = 0
 
 FrameTimer.Interval = -1
 Sub FrameTimer_Timer() 'The frame timer interval should be -1, so executes at the display frame rate
+    If bGameInPlay Then CPStartPendingMB
 	FrameTime = GameTime - InitFrameTime
 	InitFrameTime = GameTime	'Count frametime
 	'Add animation stuff here
@@ -275,6 +282,7 @@ Sub Table1_Init()
     bJackpot = False
     bInstantInfo = False
     StopSPAL
+    StopCPAnimation
     ' set any lights for the attract mode
     GiOff
     StartAttractMode
@@ -597,6 +605,7 @@ End Sub
 Sub InstantInfoTimer_Timer
     InstantInfoTimer.Enabled = False
     If NOT hsbModeActive Then
+        If dqTail - dqHead > 1 Then Exit Sub
         bInstantInfo = True
         DMDFlush
         InstantInfo
@@ -748,6 +757,9 @@ Sub CheckTilt                                       'Called when table is nudged
         'PlaySound "vo_yousuck" &RndNbr(5)
         DisableTable True
         TiltRecoveryTimer.Enabled = True 'start the Tilt delay to check for all the balls to be drained
+        mBalls2Eject = 0
+        CreateMultiballTimer.Enabled = False
+        StopCPAnimation
         StopMBmodes
     End If
 End Sub
@@ -791,7 +803,7 @@ Sub TiltRecoveryTimer_Timer()
     ' if all the balls have been drained then..
     If(BallsOnPlayfield = 0) Then
         ' do the normal end of ball thing (this doesn't give a bonus if the table is tilted)
-        vpmtimer.Addtimer 2000, "EndOfBall() '"
+        vpmtimer.Addtimer 2000, "CPDelayedBonus " & CPGeneration & " '"
         TiltRecoveryTimer.Enabled = False
     End If
 ' else retry (checks again in another second or so)
@@ -803,7 +815,6 @@ End Sub
 '*****************************************
 
 Function RndNbr(n) 'returns a random number between 1 and n
-    Randomize timer
     RndNbr = Int((n * Rnd) + 1)
 End Function
 
@@ -836,6 +847,7 @@ End Sub
 
 Sub StopSong(name)
     StopSound name
+    If Song = name Then Song = ""
 End Sub
 
 '********************
@@ -843,30 +855,26 @@ End Sub
 '********************
 
 Sub PlayQuote 'Captain Spaulding
-    PlaySound "vo_Spaulding" &RndNbr(70)
+    CPPlayVoice "vo_Spaulding" &RndNbr(70)
 End Sub
 
 Sub PlayHighScoreQuote
-    Select Case RndNbr(3)
-        Case 1:PlaySound ""
-        Case 2:PlaySound ""
-        Case 3:PlaySound ""
-    End Select
+    ' No high-score voice assets configured.
 End Sub
 
 Sub PlayNotGoodScore
     Select Case RndNbr(2)
-        Case 1:PlaySound "vo_thatwasprettybad"
-        Case 2:PlaySound "vo_thatwasprettybad2"
+        Case 1:CPPlayVoice "vo_thatwasprettybad"
+        Case 2:CPPlayVoice "vo_thatwasprettybad2"
     End Select
 End Sub
 
 Sub PlayEndQuote
     Select Case RndNbr(9)
-        Case 1:PlaySound "vo_hahaha1"
-        Case 2:PlaySound "vo_hahaha2"
-        Case 3:PlaySound "vo_hahaha3"
-        Case 4:PlaySound "vo_hahaha4"
+        Case 1:CPPlayVoice "vo_hahaha1"
+        Case 2:CPPlayVoice "vo_hahaha2"
+        Case 3:CPPlayVoice "vo_hahaha3"
+        Case 4:CPPlayVoice "vo_hahaha4"
         
     End Select
 End Sub
@@ -916,6 +924,7 @@ Sub ChangeGiIntensity(factor) 'changes the intensity scale
 End Sub
 
 Sub GIUpdateTimer_Timer
+    If Tilted Then Exit Sub
     Dim tmp, obj
     tmp = Getballs
     If UBound(tmp) <> OldGiState Then
@@ -1030,13 +1039,13 @@ End Sub
 'extra collections in this table
 Sub aBlueRubbers_Hit(idx)
     Select Case RndNbr(15)
-        Case 1:Playsound "vo_hahaha1"
-        Case 2:Playsound "vo_hahaha2"
-        Case 3:Playsound "vo_hahaha3"
-        Case 4:Playsound "vo_hahaha1"
-        Case 5:Playsound "vo_hahaha2"
-        Case 6:Playsound "vo_hahaha3"
-        Case 7:Playsound "vo_hahaha1"
+        Case 1:CPPlayVoice "vo_hahaha1"
+        Case 2:CPPlayVoice "vo_hahaha2"
+        Case 3:CPPlayVoice "vo_hahaha3"
+        Case 4:CPPlayVoice "vo_hahaha1"
+        Case 5:CPPlayVoice "vo_hahaha2"
+        Case 6:CPPlayVoice "vo_hahaha3"
+        Case 7:CPPlayVoice "vo_hahaha1"
     End Select
 End Sub
 
@@ -1049,6 +1058,9 @@ End Sub
 Sub ResetForNewGame()
     Dim i
 
+    CPGeneration = CPGeneration + 1
+    mBalls2Eject = 0
+    CreateMultiballTimer.Enabled = False
     bGameInPLay = True
 
     'resets the score display, and turn off attract mode
@@ -1060,6 +1072,9 @@ Sub ResetForNewGame()
     PlayersPlayingGame = 1
     bOnTheFirstBall = True
     For i = 1 To MaxPlayers
+        CPMysteryLit(i) = False
+        CPExtraLit(i) = False
+        CPSpecialLit(i) = False
         Score(i) = 0
         BonusPoints(i) = 0
         BonusHeldPoints(i) = 0
@@ -1094,6 +1109,14 @@ End Sub
 ' lost one or we have moved onto the next player (if multiple are playing))
 
 Sub ResetForNewPlayerBall()
+    CPGeneration = CPGeneration + 1
+    CPBallEnding = False
+    CPBonusStarted = False
+    CPBonusAdvanced = False
+    CPAutoPending = False
+    CPModePending = False
+    CPReleasePending = False
+    StopCPAnimation
     ' make sure the correct display is upto date
     DMDScoreNow
 
@@ -1101,7 +1124,9 @@ Sub ResetForNewPlayerBall()
     SetBonusMultiplier 1
 
     ' reduce the playfield multiplier
+    PFXTimer.Enabled = False
     DecreasePlayfieldMultiplier
+    If PlayfieldMultiplier(CurrentPlayer) > 1 Then PFXTimer.Enabled = True
 
     ' reset any drop targets, lights, game Mode etc..
 
@@ -1148,6 +1173,7 @@ End Sub
 ' Use it as AddMultiball 4 to add 4 extra balls to the table
 
 Sub AddMultiball(nballs)
+    If Not bGameInPlay Or Tilted Or CPBallEnding Or nballs <= 0 Then Exit Sub
     mBalls2Eject = mBalls2Eject + nballs
     CreateMultiballTimer.Enabled = True
     'and eject the first ball
@@ -1156,6 +1182,11 @@ End Sub
 
 ' Eject the ball after the delay, AddMultiballDelay
 Sub CreateMultiballTimer_Timer()
+    If Not bGameInPlay Or Tilted Or CPBallEnding Or mBalls2Eject <= 0 Then
+        mBalls2Eject = 0
+        CreateMultiballTimer.Enabled = False
+        Exit Sub
+    End If
     ' wait if there is a ball in the plunger lane
     If bBallInPlungerLane Then
         Exit Sub
@@ -1178,6 +1209,10 @@ End Sub
 
 Sub EndOfBall()
     Dim AwardPoints, TotalBonus, ii
+    If Not bGameInPlay Or CPBonusStarted Or BallsOnPlayfield > 0 Or mBalls2Eject > 0 Then Exit Sub
+    CPBallEnding = True
+    CPBonusStarted = True
+    DMDFlush
     AwardPoints = 0
     TotalBonus = 10 'yes 10 points :)
     ' the first ball has been lost. From this point on no new players can join in
@@ -1192,33 +1227,33 @@ Sub EndOfBall()
         'Count the bonus. This table uses several bonus
         DMD CL("BONUS"), "", "", eNone, eNone, eNone, 1000, True, ""
 
-        'Weapons collected X 1.500.000
-        AwardPoints = Weapons(CurrentPlayer) * 1500000
+        'Weapons collected X 500.000
+        AwardPoints = Weapons(CurrentPlayer) * 500000
         TotalBonus = TotalBonus + AwardPoints
-        DMD CL("BODYPARTS COLLECTED" & Weapons(CurrentPlayer) ), CL(FormatScore(AwardPoints) ), "", eNone, eNone, eNone, 800, True, "mu_bonus"
+        DMD CL("BODY PARTS: " & Weapons(CurrentPlayer)), CL(FormatScore(AwardPoints) ), "", eNone, eNone, eNone, 800, True, "mu_bonus"
 
-        'Counselors killed X 750.000
-        AwardPoints = CounselorsKilled(CurrentPlayer) * 750000
+        'Counselors killed X 500.000
+        AwardPoints = CPCharacterBonus(CurrentPlayer) * 500000
         TotalBonus = TotalBonus + AwardPoints
         DMD CL("PEOPLE KILLED"), CL(FormatScore(AwardPoints) ), "", eNone, eNone, eNone, 800, True, "mu_bonus"
 
-        'Teenagers killed x 300.000
-        AwardPoints = TeensKilled(CurrentPlayer) * 300000
+        'Teenagers killed x 100.000
+        AwardPoints = TeensKilled(CurrentPlayer) * 100000
         TotalBonus = TotalBonus + AwardPoints
         DMD CL("TEENAGERS KILLED"), CL(FormatScore(AwardPoints) ), "", eNone, eNone, eNone, 800, True, "mu_bonus"
 
-        'Loops X 150.000
-        AwardPoints = LoopHits(CurrentPlayer) * 150000
+        'Loops X 50.000
+        AwardPoints = LoopHits(CurrentPlayer) * 50000
         TotalBonus = TotalBonus + AwardPoints
         DMD CL("LOOP COMBOS"), CL(FormatScore(AwardPoints) ), "", eNone, eNone, eNone, 800, True, "mu_bonus"
 
-        'Combos X 150.000
-        AwardPoints = ComboHits(CurrentPlayer) * 150000
+        'Combos X 50.000
+        AwardPoints = ComboHits(CurrentPlayer) * 50000
         TotalBonus = TotalBonus + AwardPoints
         DMD CL("RAMP COMBOS"), CL(FormatScore(AwardPoints) ), "", eNone, eNone, eNone, 800, True, "mu_bonus"
 
-        'Bumpers X 50.000
-        AwardPoints = BumperHits(CurrentPlayer) * 50000
+        'Bumpers X 10.000
+        AwardPoints = BumperHits(CurrentPlayer) * 10000
         TotalBonus = TotalBonus + AwardPoints
         DMD CL("BUMPER HITS"), CL(FormatScore(AwardPoints) ), "", eNone, eNone, eNone, 800, True, "mu_bonus"
 
@@ -1230,9 +1265,9 @@ Sub EndOfBall()
         AddScore2 TotalBonus * BonusMultiplier(CurrentPlayer)
 
         ' add a bit of a delay to allow for the bonus points to be shown & added up
-        vpmtimer.addtimer 9000, "EndOfBall2 '"
+        vpmtimer.addtimer 9000, "CPDelayedBonusEnd " & CPGeneration & " '"
     Else 'if tilted then only add a short delay and move to the 2nd part of the end of the ball
-        vpmtimer.addtimer 100, "EndOfBall2 '"
+        vpmtimer.addtimer 100, "CPDelayedBonusEnd " & CPGeneration & " '"
     End If
 End Sub
 
@@ -1241,6 +1276,8 @@ End Sub
 ' if not, then check to see if this was the last ball (of the CurrentPlayer)
 '
 Sub EndOfBall2()
+    If Not bGameInPlay Or Not CPBonusStarted Or CPBonusAdvanced Then Exit Sub
+    CPBonusAdvanced = True
     ' if were tilted, reset the internal tilted flag (this will also
     ' set TiltWarnings back to zero) which is useful if we are changing player LOL
     Tilt = 0
@@ -1259,10 +1296,11 @@ Sub EndOfBall2()
         End If
 
         ' You may wish to do a bit of a song AND dance at this point
-        DMD CL("EXTRA BALL"), CL("SHOOT AGAIN"), "", eNone, eBlink, eNone, 1500, True, "vo_replay"
+        ' Extra ball announcement queued after reset below.
 
         ' In this table an extra ball will have the skillshot and ball saver, so we reset the playfield for the new ball
         ResetForNewPlayerBall()
+        DMD CL("EXTRA BALL"), CL("SHOOT AGAIN"), "", eNone, eBlink, eNone, 1500, True, "vo_replay"
 
         ' Create a new ball in the shooters lane
         CreateNewBall()
@@ -1353,9 +1391,13 @@ End Sub
 Sub EndOfGame()
     'debug.print "End Of Game"
     bGameInPLay = False
+    CPGeneration = CPGeneration + 1
+    mBalls2Eject = 0
+    CreateMultiballTimer.Enabled = False
+    StopCPAnimation
     ' just ended your game then play the end of game tune
     PlaySound "mu_death"
-    vpmtimer.AddTimer 2500, "PlayEndQuote '"
+    vpmtimer.AddTimer 2500, "CPDelayedEndQuote " & CPGeneration & " '"
     ' ensure that the flippers are down
     SolLFlipper 0
     SolRFlipper 0
@@ -1390,16 +1432,19 @@ End Function
 ' a new one
 '
 Sub Drain_Hit()
+    Dim CPWasMultiball
+    CPWasMultiball = bMultiBallMode
     ' Destroy the ball
     Drain.DestroyBall
     If bGameInPLay = False Then Exit Sub 'don't do anything, just delete the ball
     ' Exit Sub ' only for debugging - this way you can add balls from the debug window
 
+    If BallsOnPlayfield <= 0 Then Exit Sub
     BallsOnPlayfield = BallsOnPlayfield - 1
 
     ' pretend to knock the ball into the ball storage mech
     RandomSoundDrain Drain
-	BIP = BIP - 1
+	If BIP > 0 Then BIP = BIP - 1
     'if Tilted the end Ball Mode
     If Tilted Then
         StopEndOfBallMode
@@ -1418,7 +1463,7 @@ Sub Drain_Hit()
             bAutoPlunger = True
             ' you may wish to put something on a display or play a sound at this point
             ' stop the ballsaver timer during the launch ball saver time, but not during multiballs
-            If NOT bMultiBallMode Then
+            If NOT CPWasMultiball Then
                 DMD "_", CL("BALL SAVED"), "_", eNone, eBlinkfast, eNone, 2500, True, "vo_giveballback"
                 BallSaverTimerExpired_Timer
 			' xCFx
@@ -1427,7 +1472,7 @@ Sub Drain_Hit()
             End If
         Else
             ' cancel any multiball if on last ball (ie. lost all other balls)
-            If(BallsOnPlayfield = 1) Then
+            If(BallsOnPlayfield = 1) And mBalls2Eject = 0 Then
                 ' AND in a multi-ball??
                 If(bMultiBallMode = True) then
                     ' not in multiball mode any more
@@ -1439,11 +1484,15 @@ Sub Drain_Hit()
                     'stop any multiball modes of this game
                     StopMBmodes
                     changesong
+                    CPStartPendingMB
                 End If
             End If
 
             ' was that the last ball on the playfield
-            If(BallsOnPlayfield = 0) Then
+            If(BallsOnPlayfield = 0) And mBalls2Eject = 0 And Not CPBallEnding Then
+                CPBallEnding = True
+                StopMBmodes
+                bMultiBallMode = False
                 ' End Mode and timers
                 StopSong Song
                 ChangeGi white
@@ -1452,7 +1501,7 @@ Sub Drain_Hit()
                 ' and continue with the end of ball
                 ' DMD something?
                 StopEndOfBallMode
-                vpmtimer.addtimer 200, "EndOfBall '" 'the delay is depending of the animation of the end of ball, if there is no animation then move to the end of ball
+                vpmtimer.addtimer 200, "CPDelayedBonus " & CPGeneration & " '" 'the delay is depending of the animation of the end of ball, if there is no animation then move to the end of ball
 			' xCFx
 			DOF 304, DOFPulse
 			' ----
@@ -1480,9 +1529,9 @@ Sub swPlungerRest_Hit()
     'LaunchLight.State = 2
     ' be sure to update the Scoreboard after the animations, if any
     ' kick the ball in play if the bAutoPlunger flag is on
-    If bAutoPlunger Then
-        'debug.print "autofire the ball"
-        vpmtimer.addtimer 1500, "PlungerIM.AutoFire:DOF 120, DOFPulse:DOF 124, DOFPulse:PlaySoundAt SoundFX(""fx_kicker"",DOFContactors), swPlungerRest:bAutoPlunger = False '"
+    If bAutoPlunger And Not CPAutoPending Then
+        CPAutoPending = True
+        vpmtimer.addtimer 1500, "CPAutoFire " & CPGeneration & " '"
     End If
     'Start the skillshot lights & variables if any
     If bSkillShotReady Then
@@ -1670,10 +1719,10 @@ Sub AddPlayfieldMultiplier(n)
         LightEffect 4
         ' Play a voice sound
         Select Case NewPFLevel
-            Case 2:PlaySound "vo_2xplayfield"
-            Case 3:PlaySound "vo_3xplayfield"
-            Case 4:PlaySound "vo_4xplayfield"
-            Case 5:PlaySound "vo_5xplayfield"
+            Case 2:CPPlayVoice "vo_2xplayfield"
+            Case 3:CPPlayVoice "vo_3xplayfield"
+            Case 4:CPPlayVoice "vo_4xplayfield"
+            Case 5:CPPlayVoice "vo_5xplayfield"
         End Select
     Else 'if the max is already lit
         AddScore2 500000
@@ -1711,11 +1760,11 @@ End Sub
 Sub UpdatePFXLights(Level) '4 lights in this table, from 2x to 5x
     ' Update the playfield multiplier lights
     Select Case Level
-        Case 1:li025.State = 0:li026.State = 0:li027.State = 0:li027.State = 0
-        Case 2:li025.State = 1:li026.State = 0:li027.State = 0:li027.State = 0
-        Case 3:li025.State = 0:li026.State = 1:li027.State = 0:li027.State = 0
-        Case 4:li025.State = 0:li026.State = 0:li027.State = 1:li027.State = 0
-        Case 5:li025.State = 0:li026.State = 0:li027.State = 0:li027.State = 1
+        Case 1:li025.State = 0:li026.State = 0:li027.State = 0:li028.State = 0
+        Case 2:li025.State = 1:li026.State = 0:li027.State = 0:li028.State = 0
+        Case 3:li025.State = 0:li026.State = 1:li027.State = 0:li028.State = 0
+        Case 4:li025.State = 0:li026.State = 0:li027.State = 1:li028.State = 0
+        Case 5:li025.State = 0:li026.State = 0:li027.State = 0:li028.State = 1
     End Select
 ' perhaps show also the multiplier in the DMD?
 End Sub
@@ -1725,7 +1774,7 @@ Sub AwardExtraBall()
     DMD "_", CL("EXTRA BALL WON"), "_", eNone, eBlink, eNone, 1000, True, SoundFXDOF("fx_Knocker", 122, DOFPulse, DOFKnocker)
     DOF 121, DOFPulse
     DOF 124, DOFPulse
-    PLaySound "vo_extraball"
+    CPPlayVoice "vo_extraball"
     ExtraBallsAwards(CurrentPlayer) = ExtraBallsAwards(CurrentPlayer) + 1
     'bExtraBallWonThisBall = True
     LightShootAgain2.State = 1 'light the shoot again lamp
@@ -1745,7 +1794,7 @@ Sub AwardSpecial()
 End Sub
 
 Sub AwardJackpot() 'only used for the final mode
-    DMD CL("JACKPOT"), CL(FormatScore(Jackpot(CurrentPlayer) ) ), "d_border", eNone, eBlinkFast, eNone, 1500, True, "vo_Jackpot" &RndNbr(3)
+    DMD CL("JACKPOT"), CL(FormatScore(Jackpot(CurrentPlayer) ) ), "d_border", eNone, eBlinkFast, eNone, 1500, True, "vo_Jackpot" &RndNbr(4)
     DOF 126, DOFPulse
     AddScore2 Jackpot(CurrentPlayer)
     Jackpot(CurrentPlayer) = Jackpot(CurrentPlayer) + 100000
@@ -1755,7 +1804,7 @@ Sub AwardJackpot() 'only used for the final mode
 End Sub
 
 Sub AwardTargetJackpot() 'award a target jackpot after hitting all targets
-    DMD CL("TARGET JACKPOT"), CL(FormatScore(TargetJackpot(CurrentPlayer) ) ), "d_border", eNone, eBlinkFast, eNone, 1500, True, "vo_Jackpot" &RndNbr(3)
+    DMD CL("TARGET JACKPOT"), CL(FormatScore(TargetJackpot(CurrentPlayer) ) ), "d_border", eNone, eBlinkFast, eNone, 1500, True, "vo_Jackpot" &RndNbr(4)
     DOF 126, DOFPulse
     AddScore2 TargetJackpot(CurrentPlayer)
     TargetJackpot(CurrentPlayer) = TargetJackpot(CurrentPlayer) + 150000
@@ -1777,8 +1826,9 @@ Sub AwardWeaponsSuperJackpot()
     DOF 126, DOFPulse
     AddScore2 WeaponSJValue(CurrentPlayer)
     WeaponSJValue(CurrentPlayer) = WeaponSJValue(CurrentPlayer) + ((Score(CurrentPlayer) * 0.2) \ 10) * 10 'increase the weapons score with 20%
-    aWeaponSJactive = False
-    li060.State = 0
+    CPBodiesReady = False
+    aWeaponSJactive = (li048.State <> 0)
+    If Not CPBabyReady Then li060.State = 0
     LightEffect 2
     GiEffect 2
 End Sub
@@ -1904,7 +1954,7 @@ End Sub
 
 Sub HighScoreEntryInit()
     hsbModeActive = True
-    PlaySound "vo_enterinitials"
+    CPPlayVoice "vo_enterinitials"
     hsLetterFlash = 0
 
     hsEnteredDigits(0) = " "
@@ -2137,7 +2187,7 @@ Const eScrollRight = 2 ' scroll on from the left
 Const eBlink = 3       ' Blink (blinks for 'TimeOn')
 Const eBlinkFast = 4   ' Blink (blinks for 'TimeOn') at user specified intervals (fast speed)
 
-Const dqSize = 64
+Const dqSize = 256
 
 Dim dqHead
 Dim dqTail
@@ -2150,11 +2200,11 @@ Dim deCount(2)
 Dim deCountEnd(2)
 Dim deBlinkCycle(2)
 
-Dim dqText(2, 64)
-Dim dqEffect(2, 64)
-Dim dqTimeOn(64)
-Dim dqbFlush(64)
-Dim dqSound(64)
+Dim dqText(2, 256)
+Dim dqEffect(2, 256)
+Dim dqTimeOn(256)
+Dim dqbFlush(256)
+Dim dqSound(256)
 
 Dim FlexDMD
 Dim DMDScene
@@ -2233,7 +2283,7 @@ Sub DMD_Init() 'default/startup values
     Next
     dLine(2) = " "
     For i = 0 to 2
-        For j = 0 to 64
+        For j = 0 to dqSize
             dqText(i, j) = ""
             dqEffect(i, j) = eNone
         Next
@@ -2324,6 +2374,20 @@ Sub DMDScoreNow
 End Sub
 
 Sub DMD(Text0, Text1, Text2, Effect0, Effect1, Effect2, TimeOn, bFlush, Sound)
+    Dim q, k
+    If dqTail >= dqSize And dqHead > 0 Then
+        For q = dqHead To dqTail - 1
+            For k = 0 To 2
+                dqText(k, q-dqHead) = dqText(k, q)
+                dqEffect(k, q-dqHead) = dqEffect(k, q)
+            Next
+            dqTimeOn(q-dqHead) = dqTimeOn(q)
+            dqbFlush(q-dqHead) = dqbFlush(q)
+            dqSound(q-dqHead) = dqSound(q)
+        Next
+        dqTail = dqTail - dqHead
+        dqHead = 0
+    End If
     if(dqTail < dqSize) Then
         if(Text0 = "_") Then
             dqEffect(0, dqTail) = eNone
@@ -2378,7 +2442,17 @@ Sub DMDHead()
         End Select
     Next
     if(dqSound(dqHead) <> "") Then
-        PlaySound(dqSound(dqHead) )
+        If LCase(Left(dqSound(dqHead), 3)) = "vo_" Then
+            CPPlayVoice dqSound(dqHead)
+        Else
+            PlaySound(dqSound(dqHead))
+        End If
+        Select Case LCase(dqSound(dqHead))
+            Case "vo_jackpot", "vo_jackpot1", "vo_jackpot2", "vo_jackpot3", "vo_jackpot4"
+                PlayCPAnimation2
+            Case "vo_superjackpot"
+                PlayCPAnimation3
+        End Select
     End If
     DMDEffectTimer.Enabled = True
 End Sub
@@ -2478,8 +2552,8 @@ Function ExpandLine(TempStr) 'id is the number of the dmd line
     If TempStr = "" Then
         TempStr = Space(20)
     Else
-        if Len(TempStr) > Space(20) Then
-            TempStr = Left(TempStr, Space(20) )
+        if Len(TempStr) > 20 Then
+            TempStr = Left(TempStr, 20)
         Else
             if(Len(TempStr) < 20) Then
                 TempStr = TempStr & Space(20 - Len(TempStr) )
@@ -2505,6 +2579,8 @@ End function
 
 Function FL(NumString1, NumString2) 'Fill line
     Dim Temp, TempStr
+    NumString2 = Right(CStr(NumString2), 20)
+    NumString1 = Left(CStr(NumString1), 20 - Len(NumString2))
     Temp = 20 - Len(NumString1) - Len(NumString2)
     TempStr = NumString1 & Space(Temp) & NumString2
     FL = TempStr
@@ -2512,6 +2588,7 @@ End Function
 
 Function CL(NumString) 'center line
     Dim Temp, TempStr
+    NumString = Left(CStr(NumString), 20)
     Temp = (20 - Len(NumString) ) \ 2
     TempStr = Space(Temp) & NumString & Space(Temp)
     CL = TempStr
@@ -2519,6 +2596,7 @@ End Function
 
 Function RL(NumString) 'right line
     Dim Temp, TempStr
+    NumString = Right(CStr(NumString), 20)
     Temp = 20 - Len(NumString)
     TempStr = Space(Temp) & NumString
     RL = TempStr
@@ -2551,6 +2629,8 @@ End Sub
 Sub DMDDisplayChar(achar, adigit)
     If achar = "" Then achar = " "
     achar = ASC(achar)
+    If achar < 0 Or achar > 255 Then achar = 32
+    If Chars(achar) = "" Then achar = 32
     Digits(adigit).ImageA = Chars(achar)
     If UseFlexDMD Then DMDScene.GetImage("Dig" & adigit).Bitmap = FlexDMD.NewImage("", "VPX." & Chars(achar) & "&dmd=2&add").Bitmap
 End Sub
@@ -3085,6 +3165,7 @@ Sub ShowTableInfo
 End Sub
 
 Sub StartAttractMode
+    CPResetTriggeredFlashers
     StartLightSeq
     StartRainbow aArrows
     DMDFlush
@@ -3138,7 +3219,19 @@ End Sub
 '***********************************************************************
 
 ' droptargets, animations, timers, etc
+Sub CPResetTriggeredFlashers
+    Flasher007a.TimerEnabled = False
+    Flasher007a.Visible = False
+    Flasher002a.TimerEnabled = False
+    Flasher002a.Visible = False
+    Flasher004a.TimerEnabled = False
+    Flasher004a.Visible = False
+    Flasher001a.TimerEnabled = False
+    Flasher001a.Visible = False
+End Sub
+
 Sub VPObjects_Init
+    CPResetTriggeredFlashers
 End Sub
 
 ' tables variables and Mode init
@@ -3157,7 +3250,8 @@ Dim BumperHits(4)
 Dim BumperNeededHits(4)
 Dim TargetHits(4, 7) '6 targets + the bumper -the blue lights
 Dim WeaponHits(4, 6) '6 lights, lanes and the magnet post
-Dim aWeaponSJactive
+Dim aWeaponSJactive, CPBodiesReady, CPBabyReady
+Dim CPPendingMB(4, 3), CPCharacterBonus(4)
 Dim WeaponSJValue(4)
 Dim bFlippersEnabled
 Dim bTommyStarted
@@ -3178,8 +3272,8 @@ Dim bJasonMBStarted
 Dim bFreddyMBStarted
 Dim bMichaelMBStarted
 Dim ArrowMultiPlier(8) 'used for the Jackpot multiplier and the color for the Jason MB arrow lights
-Dim FreddySJValue
-Dim MichaelSJValue
+Dim FreddySJValue(4)
+Dim MichaelSJValue(4)
 'variables used only in the modes
 Dim NewMode
 Dim ReadyToKill ' final shot in a mode
@@ -3198,6 +3292,8 @@ Sub Game_Init() 'called at the start of a new game
     'Init Variables
     bRotateLights = True
     aWeaponSJactive = False
+    CPBodiesReady = False
+    CPBabyReady = False
     bFlippersEnabled = True 'only disabled if the police or Tommy catches you
     bTommyStarted = False
     TommyCount = 1          'we set it to 1 because it also acts as a multiplier in the hurry up
@@ -3208,8 +3304,6 @@ Sub Game_Init() 'called at the start of a new game
     bJasonMBStarted = False
     bFreddyMBStarted = False
     bMichaelMBStarted = False
-    FreddySJValue = 1000000
-    MichaelSJValue = 1000000
     NewMode = 0
     SpinCount = 0
     ReadyToKill = False
@@ -3218,6 +3312,8 @@ Sub Game_Init() 'called at the start of a new game
     BlueTargetsCount = 0
     ArrowsCount = 0
     For i = 0 to 4
+        FreddySJValue(i) = 1000000
+        MichaelSJValue(i) = 1000000
         SkillShotValue(i) = 500000
         SuperSkillShotValue(i) = 5000000
         LoopValue(i) = 500000
@@ -3225,6 +3321,10 @@ Sub Game_Init() 'called at the start of a new game
         BumperHits(i) = 0
         BumperNeededHits(i) = 10
         Weapons(i) = 0
+        CPCharacterBonus(i) = 0
+        For j = 1 To 3
+            CPPendingMB(i, j) = 0
+        Next
         WeaponSJValue(i) = 3500000
         TeensKilled(i) = 0
         TeensKilledValue(i) = 250000
@@ -3237,6 +3337,8 @@ Sub Game_Init() 'called at the start of a new game
         TargetJackpot(i) = 500000
         Jackpot(i) = 500000 'only used in the last mode
         BallsInLock(i) = 0
+    Next
+    For i = 0 To 8
         ArrowMultiPlier(i) = 1
     Next
     For i = 0 to 4
@@ -3344,14 +3446,24 @@ Sub StopMBmodes 'stop multiball modes after loosing the last multibal
 End Sub
 
 Sub StopEndOfBallMode()                         'this sub is called after the last ball in play is drained, reset skillshot, modes, timers
-    If li048.State then SuperJackpotTimer_Timer 'to turn off the timer
+    PFXTimer.Enabled = False
+    SuperJackpotTimer_Timer
+    aWeaponSJactive = False
+    CPBodiesReady = False
+    li060.State = 0
     If bPoliceStarted Then StopPolice
     if bTommyStarted Then StopSHERIFFWYDELL
     StopMode
     TeenTimer.Enabled = 0
+    ResetSkillShotTimer.Enabled = False
+    swPlungerRest.TimerEnabled = False
+    BallSaverTimerExpired_Timer
+    bAutoPlunger = False
+    StopCPAnimation
 End Sub
 
 Sub ResetNewBallVariables() 'reset variables and lights for a new ball or player
+    CPResetTriggeredFlashers
     'turn on or off the needed lights before a new ball is released
     TurnOffPlayfieldLights
     libumper.State = 0
@@ -3363,8 +3475,16 @@ Sub ResetNewBallVariables() 'reset variables and lights for a new ball or player
     UpdateWeaponLights                 ' the W lights
     UpdateWeaponLights2                ' the collected weapons
     aWeaponSJactive = False
+    CPBodiesReady = False
+    CPBabyReady = False
+    lightbodies.State = Abs(CInt(Weapons(CurrentPlayer) > 0))
     UpdateLockLights                   ' turn on the lock lights for the current player
     UpdateModeLights                   ' show the killed counselors
+    UpdateMysteryLights
+    If CPExtraLit(CurrentPlayer) Then li070.State = 1
+    If CPSpecialLit(CurrentPlayer) Then li077.State = 1
+    LightShootAgain2.State = Abs(CInt(ExtraBallsAwards(CurrentPlayer) > 0))
+    UpdatePFXLights PlayfieldMultiplier(CurrentPlayer)
     TeenTimer.Enabled = 1
 End Sub
 
@@ -3538,7 +3658,7 @@ Sub Bumper1_Hit ' W6
         FlashForms Flasher002a, 1500, 75, 0
         DOF 127, DOFPulse
         tmp = 100000 + INT(Score(CurrentPlayer) * 0.01) * 10 'the bumper jackpot is 100.000 + 10% of the score
-        DMD CL("BUMPER JACKPOT"), CL(FormatScore(tmp) ), "", eNone, eNone, eNone, 1500, True, "vo_jackpot" &RndNbr(3)
+        DMD CL("BUMPER JACKPOT"), CL(FormatScore(tmp) ), "", eNone, eNone, eNone, 1500, True, "vo_jackpot" &RndNbr(4)
         AddScore2 tmp
     Else 'score normal points
         AddScore 1000
@@ -3563,7 +3683,6 @@ Sub Bumper1_Hit ' W6
     If BumperHits(CurrentPlayer) = BumperNeededHits(CurrentPlayer) Then
         libumper.State = 1
         Flasher002.Visible = 1
-        Flasher002a.Visible = 1
         BumperNeededHits(CurrentPlayer) = BumperNeededHits(CurrentPlayer) + 10 + RndNbr(10)
     End If
 End Sub
@@ -3622,8 +3741,10 @@ Sub UpdateMysteryLights
     li018.State = Mystery(CurrentPlayer, 2)
     li019.State = Mystery(CurrentPlayer, 3)
     li020.State = Mystery(CurrentPlayer, 4)
-    If Mystery(CurrentPlayer, 1) + Mystery(CurrentPlayer, 2) + Mystery(CurrentPlayer, 3) + Mystery(CurrentPlayer, 4) = 4 Then
+    If CPMysteryLit(CurrentPlayer) Then
         li078.State = 1
+    Else
+        li078.State = 0
     End If
 End Sub
 
@@ -3657,9 +3778,9 @@ Sub Trigger005_Hit
     If bSkillShotReady Then li034.State = 0
     If bMichaelMBStarted AND li032.State Then 'award the michael super jackpot
         DOF 126, DOFPulse
-        DMD CL("SUPER JACKPOT"), CL(FormatScore(MichaelSJValue) ), "_", eBlink, eNone, eNone, 1000, True, "vo_superjackpot"
-        Addscore2 MichaelSJValue
-        MichaelSJValue = 1000000
+        DMD CL("SUPER JACKPOT"), CL(FormatScore(MichaelSJValue(CurrentPlayer)) ), "_", eBlink, eNone, eNone, 1000, True, "vo_superjackpot"
+        Addscore2 MichaelSJValue(CurrentPlayer)
+        MichaelSJValue(CurrentPlayer) = 1000000
         li032.State = 0
         LightEffect 2
         GiEffect 2
@@ -3708,11 +3829,11 @@ Sub Trigger009_Hit 'right loop enter
     End If
     If F002.State Then TeenKilled:F002.State = 0
     ' Weapons Super Jackpot
-    If aWeaponSJactive AND li060.State Then AwardWeaponsSuperJackpot
+    If CPBodiesReady Then AwardWeaponsSuperJackpot
     'Jason multiball
     If bJasonMBStarted Then
         DOF 127, DOFPulse
-        DMD CL("JACKPOT"), CL(FormatScore(ArrowMultiPlier(7) * 1000000) ), "_", eBlink, eNone, eNone, 1000, True, "vo_jackpot" &RndNbr(3)
+        DMD CL("JACKPOT"), CL(FormatScore(ArrowMultiPlier(7) * 1000000) ), "_", eBlink, eNone, eNone, 1000, True, "vo_jackpot" &RndNbr(4)
         LightEffect 2
         GiEffect 2
         Addscore2 ArrowMultiPlier(7) * 1000000
@@ -3722,12 +3843,13 @@ Sub Trigger009_Hit 'right loop enter
         End If
     End If
     'Freddy multiball
-    If bFreddyMBStarted and li060.State Then
+    If bFreddyMBStarted And CPBabyReady Then
         DOF 126, DOFPulse
-        DMD CL("SUPER JACKPOT"), CL(FormatScore(FreddySJValue) ), "_", eBlink, eNone, eNone, 1000, True, "vo_superjackpot"
-        Addscore2 FreddySJValue
-        FreddySJValue = 1000000
-        li060.State = 0
+        DMD CL("SUPER JACKPOT"), CL(FormatScore(FreddySJValue(CurrentPlayer)) ), "_", eBlink, eNone, eNone, 1000, True, "vo_superjackpot"
+        Addscore2 FreddySJValue(CurrentPlayer)
+        FreddySJValue(CurrentPlayer) = 1000000
+        CPBabyReady = False
+        If Not CPBodiesReady Then li060.State = 0
         LightEffect 2
         GiEffect 2
     End If
@@ -3799,7 +3921,8 @@ Sub Gate001_Hit 'superskillshot
 End Sub
 
 Sub Trigger011_Hit 'cabin playfield , only active when the ball move upwards
-    If Tilted OR ActiveBall.VelY > 0 Then Exit Sub
+    If Tilted Or Not bGameInPlay Then Exit Sub
+    If ActiveBall.VelY >= 0 Then Exit Sub ' Reverse loop direction cannot qualify or lock a ball
 	' xCFx
 	DOF 320, DOFPulse
 	' ----
@@ -3810,14 +3933,15 @@ Sub Trigger011_Hit 'cabin playfield , only active when the ball move upwards
     
     Flashlogo 3000, 100
     Addscore 5000
-    If aWeaponSJactive Then     'the lit Super Jackpot light is lit, so lit the Super Jackpot Light at the right loop
+    If aWeaponSJactive And li048.State Then     'the lit Super Jackpot light is lit, so lit the Super Jackpot Light at the right loop
+        CPBodiesReady = True
         SuperJackpotTimer_Timer 'call the timer to stop the 30s timer and blinking light at the cabin
         li060.State = 2
     End If
     'Jason multiball
     If bJasonMBStarted Then
         DOF 127, DOFPulse
-        DMD CL("JACKPOT"), CL(FormatScore(ArrowMultiPlier(4) * 1000000) ), "_", eBlink, eNone, eNone, 1000, True, "vo_jackpot" &RndNbr(3)
+        DMD CL("JACKPOT"), CL(FormatScore(ArrowMultiPlier(4) * 1000000) ), "_", eBlink, eNone, eNone, 1000, True, "vo_jackpot" &RndNbr(4)
         LightEffect 2
         GiEffect 2
         Addscore2 ArrowMultiPlier(4) * 1000000
@@ -3832,26 +3956,10 @@ Sub Trigger011_Hit 'cabin playfield , only active when the ball move upwards
             DMD "_", CL("LOCK IS LIT"), "_", eNone, eNone, eNone, 1000, True, "vo_lockislit"
             BallsInLock(CurrentPlayer) = 1
             UpdateLockLights
-        Case 1: 'lock 1
-            Playsound "YUYUYU"
-            DMD "_", CL("BALL 1 LOCKED"), "_", eNone, eNone, eNone, 1000, True, "vo_ball1locked"
-            BallsInLock(CurrentPlayer) = 2
-            UpdateLockLights
-        Case 2: 'lock 2
-            Playsound "YUYUYU"
-            DMD "_", CL("BALL 2 LOCKED"), "_", eNone, eNone, eNone, 1000, True, "vo_ball2locked"
-            BallsInLock(CurrentPlayer) = 3
-            UpdateLockLights
-        Case 3 'lock 3 - start multiball if there is not a multiball already
-             Playsound "YUYUYU"
-            If NOT bMultiBallMode Then
-                DMD "_", CL("BALL 3 LOCKED"), "_", eNone, eNone, eNone, 1000, True, "vo_ball3locked"
-                BallsInLock(CurrentPlayer) = 4
-                UpdateLockLights
-                lighteffect 2
-                Flasheffect 5
-                StartJasonMultiball
-            End If
+        Case 1, 2:
+            CPArmCapture
+        Case 3:
+            If Not bMultiBallMode And mBalls2Eject = 0 Then CPArmCapture
     End Select
     'Modes
     Select Case NewMode
@@ -3873,6 +3981,7 @@ Sub Trigger011_Hit 'cabin playfield , only active when the ball move upwards
 End Sub
 
 Sub UpdateLockLights
+    li071.State = 0:li072.State = 0:li073.State = 0
     Select Case BallsInLock(CurrentPlayer)
         Case 0:li071.State = 0:li072.State = 0:li073.State = 0
         Case 1:li073.State = 2                                 'enabled the first lock
@@ -3903,7 +4012,7 @@ Sub Trigger012_Hit 'left spinner - W1
     'Jason multiball
     If bJasonMBStarted Then
         DOF 127, DOFPulse
-        DMD CL("JACKPOT"), CL(FormatScore(ArrowMultiPlier(1) * 1000000) ), "_", eBlink, eNone, eNone, 1000, True, "vo_jackpot" &RndNbr(6)
+        DMD CL("JACKPOT"), CL(FormatScore(ArrowMultiPlier(1) * 1000000) ), "_", eBlink, eNone, eNone, 1000, True, "vo_jackpot" &RndNbr(4)
         LightEffect 2
         GiEffect 2
         Addscore2 ArrowMultiPlier(1) * 1000000
@@ -3915,10 +4024,10 @@ Sub Trigger012_Hit 'left spinner - W1
     'Michael multiball
     If bMichaelMBStarted Then
         DOF 127, DOFPulse
-        DMD CL("JACKPOT"), CL(FormatScore(1000000) ), "_", eBlink, eNone, eNone, 1000, True, "vo_jackpot" &RndNbr(6)
+        DMD CL("JACKPOT"), CL(FormatScore(1000000) ), "_", eBlink, eNone, eNone, 1000, True, "vo_jackpot" &RndNbr(4)
         Addscore2 1000000
-        MichaelSJValue = MichaelSJValue + 2000000
-        If MichaelSJValue >= 5000000 Then
+        MichaelSJValue(CurrentPlayer) = MichaelSJValue(CurrentPlayer) + 2000000
+        If MichaelSJValue(CurrentPlayer) >= 5000000 Then
             li032.State = 2
             Select Case RndNbr(10)
                 Case 1:DMD "_", "SPINNER JACKPOTS LIT", "_", eBlink, eNone, eNone, 1000, True, "vo_getthestupidjackpot"
@@ -3961,13 +4070,14 @@ Sub Trigger013_Hit 'behind right spinner
         CheckWeapons
     End If
     If li077.State Then 'give the special, which in this table is an add-a-ball
-        PlaySound "vo_special"
+        CPPlayVoice "vo_special"
         AddMultiball 1
+        CPSpecialLit(CurrentPlayer) = False
         li077.State = 0
     End If
     'Jason multiball
     If bJasonMBStarted Then
-        DMD CL("JACKPOT"), CL(FormatScore(ArrowMultiPlier(8) * 1000000) ), "_", eBlink, eNone, eNone, 1000, True, "vo_jackpot" &RndNbr(3)
+        DMD CL("JACKPOT"), CL(FormatScore(ArrowMultiPlier(8) * 1000000) ), "_", eBlink, eNone, eNone, 1000, True, "vo_jackpot" &RndNbr(4)
         LightEffect 2
         GiEffect 2
         Addscore2 ArrowMultiPlier(8) * 1000000
@@ -3979,10 +4089,10 @@ Sub Trigger013_Hit 'behind right spinner
     'Michael multiball
     If bMichaelMBStarted Then
         DOF 127, DOFPulse
-        DMD CL("JACKPOT"), CL(FormatScore(1000000) ), "_", eBlink, eNone, eNone, 1000, True, "vo_jackpot" &RndNbr(3)
+        DMD CL("JACKPOT"), CL(FormatScore(1000000) ), "_", eBlink, eNone, eNone, 1000, True, "vo_jackpot" &RndNbr(4)
         Addscore2 1000000
-        MichaelSJValue = MichaelSJValue + 2000000
-        If MichaelSJValue >= 5000000 Then
+        MichaelSJValue(CurrentPlayer) = MichaelSJValue(CurrentPlayer) + 2000000
+        If MichaelSJValue(CurrentPlayer) >= 5000000 Then
             li032.State = 2
             Select Case RndNbr(10)
                 Case 1:DMD "_", "SPINNER JACKPOTS LIT", "_", eBlink, eNone, eNone, 1000, True, "vo_getthestupidjackpot"
@@ -4027,7 +4137,7 @@ Sub Trigger014_Hit 'center spinner for loop awards - W4
     End If
     'Jason multiball
     If bJasonMBStarted Then
-        DMD CL("JACKPOT"), CL(FormatScore(ArrowMultiPlier(5) * 1000000) ), "_", eBlink, eNone, eNone, 1000, True, "vo_jackpot" &RndNbr(3)
+        DMD CL("JACKPOT"), CL(FormatScore(ArrowMultiPlier(5) * 1000000) ), "_", eBlink, eNone, eNone, 1000, True, "vo_jackpot" &RndNbr(4)
         LightEffect 2
         GiEffect 2
         Addscore2 ArrowMultiPlier(5) * 1000000
@@ -4039,10 +4149,10 @@ Sub Trigger014_Hit 'center spinner for loop awards - W4
     'Michael multiball
     If bMichaelMBStarted Then
         DOF 127, DOFPulse
-        DMD CL("JACKPOT"), CL(FormatScore(1000000) ), "_", eBlink, eNone, eNone, 1000, True, "vo_jackpot" &RndNbr(3)
+        DMD CL("JACKPOT"), CL(FormatScore(1000000) ), "_", eBlink, eNone, eNone, 1000, True, "vo_jackpot" &RndNbr(4)
         Addscore2 1000000
-        MichaelSJValue = MichaelSJValue + 2000000
-        If MichaelSJValue >= 5000000 Then
+        MichaelSJValue(CurrentPlayer) = MichaelSJValue(CurrentPlayer) + 2000000
+        If MichaelSJValue(CurrentPlayer) >= 5000000 Then
             li032.State = 2
             Select Case RndNbr(10)
                 Case 1:DMD "_", "SPINNER JACKPOTS LIT", "_", eBlink, eNone, eNone, 1000, True, "vo_getthestupidjackpot"
@@ -4100,7 +4210,7 @@ Sub Trigger015_Hit 'right ramp done - W5
     End If
     'Jason multiball
     If bJasonMBStarted Then
-        DMD CL("JACKPOT"), CL(FormatScore(ArrowMultiPlier(6) * 1000000) ), "_", eBlink, eNone, eNone, 1000, True, "vo_jackpot" &RndNbr(3)
+        DMD CL("JACKPOT"), CL(FormatScore(ArrowMultiPlier(6) * 1000000) ), "_", eBlink, eNone, eNone, 1000, True, "vo_jackpot" &RndNbr(4)
         LightEffect 2
         GiEffect 2
         Addscore2 ArrowMultiPlier(6) * 1000000
@@ -4112,10 +4222,11 @@ Sub Trigger015_Hit 'right ramp done - W5
     'Freddy multiball
     If bFreddyMBStarted Then
         DOF 127, DOFPulse
-        DMD CL("JACKPOT"), CL(FormatScore(1000000) ), "_", eBlink, eNone, eNone, 1000, True, "vo_jackpot" &RndNbr(3)
+        DMD CL("JACKPOT"), CL(FormatScore(1000000) ), "_", eBlink, eNone, eNone, 1000, True, "vo_jackpot" &RndNbr(4)
         Addscore2 1000000
-        FreddySJValue = FreddySJValue + 2000000
-        If FreddySJValue >= 5000000 Then
+        FreddySJValue(CurrentPlayer) = FreddySJValue(CurrentPlayer) + 2000000
+        If FreddySJValue(CurrentPlayer) >= 5000000 Then
+            CPBabyReady = True
             li060.State = 2
             Select Case RndNbr(10)
                 Case 1:DMD "_", CL("SUPERJACKPOT IS LIT"), "_", eBlink, eNone, eNone, 1000, True, "vo_getthestupidjackpot"
@@ -4175,7 +4286,7 @@ Sub Trigger016_Hit 'left ramp done - W2
     End If
     'Jason multiball
     If bJasonMBStarted Then
-        DMD CL("JACKPOT"), CL(FormatScore(ArrowMultiPlier(2) * 1000000) ), "_", eBlink, eNone, eNone, 1000, True, "vo_jackpot" &RndNbr(3)
+        DMD CL("JACKPOT"), CL(FormatScore(ArrowMultiPlier(2) * 1000000) ), "_", eBlink, eNone, eNone, 1000, True, "vo_jackpot" &RndNbr(4)
         LightEffect 2
         GiEffect 2
         Addscore2 ArrowMultiPlier(2) * 1000000
@@ -4187,10 +4298,11 @@ Sub Trigger016_Hit 'left ramp done - W2
     'Freddy multiball
     If bFreddyMBStarted Then
         DOF 127, DOFPulse
-        DMD CL("JACKPOT"), CL(FormatScore(1000000) ), "_", eBlink, eNone, eNone, 1000, True, "vo_jackpot" &RndNbr(3)
+        DMD CL("JACKPOT"), CL(FormatScore(1000000) ), "_", eBlink, eNone, eNone, 1000, True, "vo_jackpot" &RndNbr(4)
         Addscore2 1000000
-        FreddySJValue = FreddySJValue + 2000000
-        If FreddySJValue >= 5000000 Then
+        FreddySJValue(CurrentPlayer) = FreddySJValue(CurrentPlayer) + 2000000
+        If FreddySJValue(CurrentPlayer) >= 5000000 Then
+            CPBabyReady = True
             li060.State = 2
             Select Case RndNbr(10)
                 Case 1:DMD "_", CL("SUPERJACKPOT IS LIT"), "_", eBlink, eNone, eNone, 1000, True, "vo_getthestupidjackpot"
@@ -4424,7 +4536,7 @@ Sub Target007_Hit 'magnet target W3
         CheckWeapons
     End If
     'extra ball
-    If li070.State Then AwardExtraBall:li070.State = 0
+    If li070.State Then CPExtraLit(CurrentPlayer) = False:AwardExtraBall:li070.State = 0
     Select Case NewMode
         Case 2
             If li065.State Then
@@ -4492,6 +4604,7 @@ End Sub
 
 Sub LitSpecial
     DMD "_", CL("SPECIAL IS LIT"), "", eNone, eNone, eNone, 1000, True, "vo_specialislit"
+    CPSpecialLit(CurrentPlayer) = True
     li077.State = 1
 End Sub
 
@@ -4556,6 +4669,7 @@ End Sub
 '*********
 
 Dim aBall
+Set aBall = Nothing
 
 Sub scoop_Hit
     SoundSaucerLock
@@ -4564,19 +4678,26 @@ Sub scoop_Hit
 	'Debug.print "ball in scoop"
 	' ----
     BallsinHole = BallsInHole + 1
+    If Not aBall Is Nothing Then
+        BallsInHole = BallsInHole - 1
+        Exit Sub
+    End If
     Set aBall = ActiveBall
     scoop.TimerEnabled = 1
     If Tilted Then Exit Sub
     If bSkillShotReady Then ResetSkillShotTimer_Timer
     ' kick out the ball during hurry-ups
-    If bTommyStarted OR bPoliceStarted Then vpmtimer.addtimer 500, "kickBallOut '"
+    If bTommyStarted OR bPoliceStarted Then CPQueueScoop 500
     ' check for modes
     Addscore 5000
     Flashforms f4, 800, 50, 0
     Flashforms Flasher003, 800, 50, 0
     ' check modes
     If(Mode(CurrentPlayer, NewMode) = 2) AND(Mode(CurrentPlayer, 0) = 0) Then 'the mode is ready, so start it
-        vpmtimer.addtimer 2000, "StartMode '"
+        If Not CPModePending Then
+            CPModePending = True
+            vpmtimer.addtimer 2000, "CPDelayedMode " & CPGeneration & " '"
+        End If
 		' xCFx
 		DOF 330, DOFOff
 		'Debug.print "ball ejected from scoop"
@@ -4584,35 +4705,45 @@ Sub scoop_Hit
         Exit Sub
     End If
     If li078.State Then
-        AwardMystery 'after the award the ball will be kicked out
+        CPMysteryLit(CurrentPlayer) = False
         li078.State = 0
+        AwardMystery 'after the award the ball will be kicked out
     Else
         Select Case NewMode
             Case 1, 3
                 If ReadyToKill Then
                     WinMode
                 Else
-                    vpmtimer.addtimer 1500, "kickBallOut '"
+                    CPQueueScoop 1500
                 End If  
             Case Else
                 ' Nothing left to do, so kick out the ball
-                vpmtimer.addtimer 1500, "kickBallOut '"
+                CPQueueScoop 1500
         End Select
     End If
 
 End Sub
 
 Sub scoop_Timer
+    If aBall Is Nothing Then
+        Me.TimerEnabled = False
+        Exit Sub
+    End If
     If aBall.Z > 0 Then
         aBall.Z = aBall.Z -5
     Else
         scoop.Destroyball
+        Set aBall = Nothing
         Me.TimerEnabled = 0
         If Tilted Then kickBallOut
     End If
 End Sub
 
 Sub kickBallOut
+    If scoop.TimerEnabled Then
+        CPQueueScoop 100
+        Exit Sub
+    End If
     StopSPAL
     If BallsinHole > 0 Then
         BallsinHole = BallsInHole - 1
@@ -4621,7 +4752,7 @@ Sub kickBallOut
         scoop.CreateSizedBallWithMass BallSize / 2, BallMass
         scoop.kick 235, 32+(rnd*5), 1 'scoop.kick 235, 22, 1
         Flashforms F4, 500, 50, 0
-        vpmtimer.addtimer 400, "kickBallOut '" 'kick out the rest of the balls, if any
+        CPQueueScoop 400 'kick out the rest of the balls, if any
     End If
 	' xCFx
 	DOF 330, DOFOff
@@ -4653,7 +4784,7 @@ Sub Trigger007_Hit
     'Jason multiball
     If bJasonMBStarted Then
         If ActiveBall.VelY < 0 Then 'this means the ball going up
-            DMD CL("JACKPOT"), CL(FormatScore(ArrowMultiPlier(3) * 1000000) ), "_", eBlink, eNone, eNone, 1000, True, "vo_jackpot" &RndNbr(3)
+            DMD CL("JACKPOT"), CL(FormatScore(ArrowMultiPlier(3) * 1000000) ), "_", eBlink, eNone, eNone, 1000, True, "vo_jackpot" &RndNbr(4)
             LightEffect 2
             GiEffect 2
             Addscore2 ArrowMultiPlier(3) * 1000000
@@ -4814,6 +4945,7 @@ End Sub
 
 Sub LitExtraBall
     DMD "_", CL("EXTRA BALL IS LIT"), "", eNone, eNone, eNone, 1500, True, "vo_extraballislit"
+    CPExtraLit(CurrentPlayer) = True
     li070.State = 1
 End Sub
 
@@ -4828,7 +4960,8 @@ Sub CheckWeapons
         a = a + WeaponHits(CurrentPlayer, j)
     Next
     'debug.print a
-    If a = 0 Then
+    If Weapons(CurrentPlayer) >= 7 Then Exit Sub
+    If a <= 3 Then
         UpgradeWeapons
     Else
         LightSeqWeaponLights.UpdateInterval = 25
@@ -4852,13 +4985,18 @@ End Sub
 Sub ResetWeaponLights 'CurrentPlayer
     Dim j
     For j = 1 to 6
-        WeaponHits(CurrentPlayer, j) = 1
+        If Weapons(CurrentPlayer) >= 7 Then
+            WeaponHits(CurrentPlayer, j) = 0
+        Else
+            WeaponHits(CurrentPlayer, j) = 1
+        End If
     Next
     UpdateWeaponLights
     
 End Sub
 
 Sub UpgradeWeapons 'increases the playfield multiplier
+    If Weapons(CurrentPlayer) >= 7 Then Exit Sub
      lightbodies.State = 1
     Weapons(CurrentPlayer) = Weapons(CurrentPlayer) + 1
     UpdateWeaponLights2
@@ -4866,19 +5004,26 @@ Sub UpgradeWeapons 'increases the playfield multiplier
     ResetWeaponLights
     aWeaponSJactive = True
     StartSuperJackpot   'turn on the lits SJ at the cabin
+    If Weapons(CurrentPlayer) = 7 Then
+        AddScore2 25000000
+        DMD CL("ALL BODY PARTS"), CL("COLLECTED"), "", eNone, eBlink, eNone, 2000, True, ""
+        DMD CL("COMPLETION JACKPOT"), CL(FormatScore(25000000)), "", eNone, eBlink, eNone, 2000, True, ""
+    Else
+        DMD CL("BODY PART COLLECTED"), CL(Weapons(CurrentPlayer) & " OF 7"), "", eNone, eBlink, eNone, 2000, True, ""
+    End If
 End Sub
 
 Sub UpdateWeaponLights2 'collected weapons
    
     Select Case Weapons(CurrentPlayer)
+        Case 0:li041.State = 0:li042.State = 0:li043.State = 0:li044.State = 0:li045.State = 0:li046.State = 0:li047.State = 0
         Case 1:li041.State = 1:li042.State = 0:li043.State = 0:li044.State = 0:li045.State = 0:li046.State = 0:li047.State = 0
         Case 2:li041.State = 1:li042.State = 1:li043.State = 0:li044.State = 0:li045.State = 0:li046.State = 0:li047.State = 0
         Case 3:li041.State = 1:li042.State = 1:li043.State = 1:li044.State = 0:li045.State = 0:li046.State = 0:li047.State = 0
         Case 4:li041.State = 1:li042.State = 1:li043.State = 1:li044.State = 1:li045.State = 0:li046.State = 0:li047.State = 0
         Case 5:li041.State = 1:li042.State = 1:li043.State = 1:li044.State = 1:li045.State = 1:li046.State = 0:li047.State = 0
         Case 6:li041.State = 1:li042.State = 1:li043.State = 1:li044.State = 1:li045.State = 1:li046.State = 1:li047.State = 0
-        Case 7:li041.State = 1:li042.State = 1:li043.State = 1:li044.State = 1:li045.State = 1:li046.State = 1:li047.State = 1
-        lightbodies.State = 0
+        Case Else:li041.State = 1:li042.State = 1:li043.State = 1:li044.State = 1:li045.State = 1:li046.State = 1:li047.State = 1
     End Select
 End Sub
 
@@ -4890,6 +5035,8 @@ End Sub
 ' once the Super Jackpot light is lit it will be lit until the end of the ball
 
 Sub StartSuperJackpot 'lits the cabin's red SJ light
+    SuperJackpotTimer.Enabled = False
+    SuperJackpotSpeedTimer.Enabled = False
     li048.BlinkInterval = 160
     li048.State = 2
     SuperJackpotTimer.Enabled = 1
@@ -4900,6 +5047,7 @@ Sub SuperJackpotTimer_Timer            '30 seconds hurry up to turn off the red 
     SuperJackpotSpeedTimer.Enabled = 0 'to be sure it is stopped
     SuperJackpotTimer.Enabled = 0
     li048.State = 0
+    aWeaponSJactive = CPBodiesReady
 End Sub
 
 Sub SuperJackpotSpeedTimer_Timer 'after 25 seconds speed opp the blinking of the lit SJ red cabin light
@@ -5092,7 +5240,11 @@ End Sub
 
 Sub StartJasonMultiball
     Dim i
-    If bMultiBallMode Then Exit Sub 'do not start if already in a multiball mode
+    If Not bGameInPlay Or Tilted Or CPBallEnding Then Exit Sub
+    If bMultiBallMode Or mBalls2Eject > 0 Or bJasonMBStarted Or bFreddyMBStarted Or bMichaelMBStarted Then
+        CPPendingMB(CurrentPlayer, 1) = CPPendingMB(CurrentPlayer, 1) + 1
+        Exit Sub
+    End If
     bJasonMBStarted = True
     EnableBallSaver 25
     DMD "_", CL("SPAULDING MULTIBALL"), "_", eNone, eNone, eNone, 2500, True, "vo_multiball1" 
@@ -5109,6 +5261,7 @@ End Sub
 Sub StopJasonMultiball
     bJasonMBStarted = False
     BallsInLock(CurrentPlayer) = 0
+    UpdateLockLights
     TurnOffArrows
     li016.State = 0
     LightCUTTER.State = 0
@@ -5134,8 +5287,14 @@ End Sub
 
 Sub StartFreddyMultiball
     Dim i
-    If bMultiBallMode Then Exit Sub 'do not start if already in a multiball mode
+    If Not bGameInPlay Or Tilted Or CPBallEnding Then Exit Sub
+    If bMultiBallMode Or mBalls2Eject > 0 Or bJasonMBStarted Or bFreddyMBStarted Or bMichaelMBStarted Then
+        CPPendingMB(CurrentPlayer, 2) = CPPendingMB(CurrentPlayer, 2) + 1
+        Exit Sub
+    End If
     bFreddyMBStarted = True
+    CPBabyReady = (FreddySJValue(CurrentPlayer) >= 5000000)
+    If CPBabyReady Then li060.State = 2
     ChangeSong
     EnableBallSaver 20
     DMD "_", CL("BABY MULTIBALL"), "_", eNone, eNone, eNone, 2500, True, "vo_multiballbaby"
@@ -5148,6 +5307,8 @@ End Sub
 
 Sub StopFreddyMultiball
     bFreddyMBStarted = False
+    CPBabyReady = False
+    If Not CPBodiesReady Then li060.State = 0
     li064.State = 0
     li068.State = 0
     li015.State = 0
@@ -5164,7 +5325,11 @@ End Sub
 
 Sub StartMichaelMultiball
     Dim i
-    If bMultiBallMode Then Exit Sub 'do not start if already in a multiball mode
+    If Not bGameInPlay Or Tilted Or CPBallEnding Then Exit Sub
+    If bMultiBallMode Or mBalls2Eject > 0 Or bJasonMBStarted Or bFreddyMBStarted Or bMichaelMBStarted Then
+        CPPendingMB(CurrentPlayer, 3) = CPPendingMB(CurrentPlayer, 3) + 1
+        Exit Sub
+    End If
     bMichaelMBStarted = True
     ChangeSong
     EnableBallSaver 20
@@ -5195,6 +5360,7 @@ Sub CheckMystery 'if all the inlanes and outlanes are lit then lit the mystery a
     dim i
     If Mystery(CurrentPlayer, 1) + Mystery(CurrentPlayer, 2) + Mystery(CurrentPlayer, 3) + Mystery(CurrentPlayer, 4) = 4 Then
         DMD "_", CL("MYSTERY IS LIT"), "", eNone, eNone, eNone, 1000, True, "vo_welldone"
+        CPMysteryLit(CurrentPlayer) = True
         li078.State = 1
         ' and reset the lights
         For i = 1 to 4
@@ -5211,7 +5377,8 @@ Sub AwardMystery 'mostly points but sometimes it will lit the special or the ext
         Case 1:LitExtraBall                   'lit extra ball
         Case 2:LitSpecial                     'lit special
         Case Else:
-            tmp = 250000 + RndNbr(25) * 10000 'add from 250.000 to 500.000
+            tmp = 250000 + (RndNbr(26) - 1) * 10000
+            AddScore2 tmp 'add from 250.000 to 500.000
             Select Case RndNbr(4)
                 Case 1:DMD CL("MYSTERY SCORE"), CL(FormatScore(tmp) ), "", eNone, eNone, eNone, 2000, True, "vo_notbad"
                 Case 2:DMD CL("MYSTERY SCORE"), CL(FormatScore(tmp) ), "", eNone, eNone, eNone, 2000, True, "vo_excellentscore"
@@ -5219,7 +5386,7 @@ Sub AwardMystery 'mostly points but sometimes it will lit the special or the ext
                 Case 4:DMD CL("MYSTERY SCORE"), CL(FormatScore(tmp) ), "", eNone, eNone, eNone, 2000, True, "vo_welldone"
             End Select
     End Select
-    vpmtimer.addtimer 3500, "kickBallOut '"
+    CPQueueScoop 3500
 End Sub
 
 '**********************************
@@ -5232,16 +5399,25 @@ End Sub
 ' current active Mode number is stored in Mode(CurrentPlayer,0)
 ' select a new random Mode if none is active
 Sub SelectMode
-    Dim i
+    Dim i, available(14), n
     If Mode(CurrentPlayer, 0) = 0 Then
         ' reset the Modes that are not finished
         For i = 1 to 14
             If Mode(CurrentPlayer, i) = 2 Then Mode(CurrentPlayer, i) = 0
         Next
-        NewMode = RndNbr(14)
-        do while Mode(CurrentPlayer, NewMode) <> 0
-            NewMode = RndNbr(14)
-        loop
+        n = 0
+        For i = 1 To 14
+            If Mode(CurrentPlayer, i) = 0 Then
+                n = n + 1
+                available(n) = i
+            End If
+        Next
+        If n = 0 Then
+            NewMode = 15
+            StartMode
+            Exit Sub
+        End If
+        NewMode = available(RndNbr(n))
         Mode(CurrentPlayer, NewMode) = 2
         Li076.State = 2 'Start hunting light at the scoop
         UpdateModeLights
@@ -5287,7 +5463,7 @@ End Sub
 ' Mode lights will always blink during an active mode
 Sub StartMode
     StartSPAL
-    Playsound "vo_welcometohell"
+    CPPlayVoice "vo_welcometohell"
     Mode(CurrentPlayer, 0) = NewMode
     Li076.State = 0
     ChangeSong
@@ -5437,7 +5613,7 @@ Sub StartMode
     End Select
     ' kick out the ball
     If BallsinHole Then
-        vpmtimer.addtimer 2500, "kickBallOut '"
+        CPQueueScoop 2500
     End If
 End Sub
 
@@ -5531,7 +5707,10 @@ End Sub
 
 'called after completing a mode
 Sub WinMode
+    If NewMode < 1 Or NewMode > 14 Then Exit Sub
+    If Mode(CurrentPlayer, 0) <> NewMode Then Exit Sub
     CounselorsKilled(CurrentPlayer) = CounselorsKilled(CurrentPlayer) + 1
+    CPCharacterBonus(CurrentPlayer) = CPCharacterBonus(CurrentPlayer) + 1
     Select Case NewMode
         Case 1, 2, 4, 8, 12
             DMD "", "", "d_kill1", eNone, eNone, eNone, 120, False, ""
@@ -5570,7 +5749,7 @@ Sub WinMode
     End Select
     ' eject the ball if it is in the scoop
     If BallsinHole Then
-        vpmtimer.addtimer 5000, "kickBallOut '"
+        CPQueueScoop 5000
     End If
     DOF 139, DOFPulse
     Mode(CurrentPlayer, 0) = 0
@@ -5608,6 +5787,10 @@ Sub StopMode 'called at the end of a ball
 End Sub
 
 Sub StopMode2 'stop any mode special lights, timers or variables, called after a win or end of ball
+    EndModeTimer.Enabled = False
+    BlueTargetsTimer.Enabled = False
+    SpinnersTimer.Enabled = False
+    FollowTheLights.Enabled = False
     ' stop some timers or reset Mode variables
     Select Case NewMode
         Case 1:TurnOffArrows:li029.State = 0
@@ -5624,7 +5807,7 @@ Sub StopMode2 'stop any mode special lights, timers or variables, called after a
         Case 12:TurnOffArrows:SpinnersTimer.Enabled = 0
         Case 13:TurnOffArrows:FollowTheLights.Enabled = 0
         Case 14:TurnOffArrows:FollowTheLights.Enabled = 0
-        Case 15:ResetModes
+        Case 15:ResetModes:UpdateModeLights
     End Select
     ' restore multiball lights
     If bJasonMBStarted Then UpdateArrowLights:End If
@@ -5635,12 +5818,10 @@ Sub StopMode2 'stop any mode special lights, timers or variables, called after a
 End Sub
 
 Sub ResetModes
-    Dim i, j
-    For j = 0 to 4
-        CounselorsKilled(j) = 0
-        For i = 0 to 14
-            Mode(CurrentPlayer, i) = 0
-        Next
+    Dim i
+    CounselorsKilled(CurrentPlayer) = 0
+    For i = 0 to 15
+        Mode(CurrentPlayer, i) = 0
     Next
     NewMode = 0
     'reset Mode variables
@@ -5652,18 +5833,18 @@ End Sub
 Sub EndModeTimer_Timer '1 second timer to count down to end the timed modes
     EndModeCountdown = EndModeCountdown - 1
     Select Case EndModeCountdown
-        Case 16:PlaySound "vo_timerunningout"
-        Case 10:PlaySound "vo_ten"
-        Case 9:PlaySound "vo_nine"
-        Case 8:PlaySound "vo_eight"
-        Case 7:PlaySound "vo_seven"
-        Case 6:PlaySound "vo_six"
-        Case 5:PlaySound "vo_five"
-        Case 4:PlaySound "vo_four"
-        Case 3:PlaySound "vo_three"
-        Case 2:PlaySound "vo_two"
-        Case 1:PlaySound "vo_one"
-        Case 0:PlaySound "vo_timeisup":StopMode
+        Case 16:CPPlayVoice "vo_timerunningout"
+        Case 10:CPPlayVoice "vo_ten"
+        Case 9:CPPlayVoice "vo_nine"
+        Case 8:CPPlayVoice "vo_eight"
+        Case 7:CPPlayVoice "vo_seven"
+        Case 6:CPPlayVoice "vo_six"
+        Case 5:CPPlayVoice "vo_five"
+        Case 4:CPPlayVoice "vo_four"
+        Case 3:CPPlayVoice "vo_three"
+        Case 2:CPPlayVoice "vo_two"
+        Case 1:CPPlayVoice "vo_one"
+        Case 0:CPPlayVoice "vo_timeisup":StopMode
     End Select
 End Sub
 
@@ -8527,4 +8708,405 @@ Sub BoatTimer_Timer()
     BoatStep = (BoatStep + 1)MOD 360
     Fetus.Z = Fetus.Z + BoatDir * 0.1
     
+End Sub
+
+'*****SPAULDING HEAD******
+
+Dim CPAnimCount
+
+Dim CPAnimLimit
+
+' Play 12 times
+Sub PlayCPAnimation()
+    StartCPAnimation 12
+End Sub
+
+' Play 2 times
+Sub PlayCPAnimation2()
+    StartCPAnimation 2
+End Sub
+
+' Play 3 times
+Sub PlayCPAnimation3()
+    StartCPAnimation 3
+End Sub
+
+Sub StartCPAnimation(Repeats)
+    If CPMouthOpen Or CPMouthEjectPending Or CPMouthTalking Then Exit Sub
+    CPAnimTimer.Enabled = False
+    CPAnimCount = 0
+    CPAnimLimit = Repeats * 2
+    cp001.Visible = True
+    cp002.Visible = False
+    CPAnimTimer.Interval = 80
+    CPAnimTimer.Enabled = True
+End Sub
+
+Sub CPAnimTimer_Timer()
+    CPAnimCount = CPAnimCount + 1
+
+    If CPAnimCount Mod 2 = 1 Then
+        cp001.Visible = False
+        cp002.Visible = True
+    Else
+        cp001.Visible = True
+        cp002.Visible = False
+    End If
+
+    If CPAnimCount >= CPAnimLimit Then
+        CPAnimTimer.Enabled = False
+        cp001.Visible = True
+        cp002.Visible = False
+        If CPMouthTalking And CPMouthEjectPending Then CPMouthTimer_Timer
+    End If
+End Sub
+
+'**************
+' Head Tracking
+'**************
+
+Const CPEjectHeadZ = -4
+Dim CPHeadFixed
+Dim HeadPos, OldHeadPos
+Dim bHeadMoving
+Dim bBreathingFire
+Dim StartZ, finalZ
+HeadPos = 3:UpdateHead
+
+Sub UpdateHead
+    If CPHeadFixed Or bBreathingFire or bHeadMoving then Exit Sub
+	Select Case HeadPos
+        Case 1:
+			Select Case OldHeadPos
+				Case 1:
+					StartZ = -56 : finalZ = -56 : bHeadMoving = False ': HeadTimer.Enabled = 1
+				Case 2:
+					StartZ = -32 : finalZ = -56 : bHeadMoving = True :HeadCountDownTimer.Enabled = 1			
+				Case 3:
+					StartZ = -4 : finalZ = -56 : bHeadMoving = True :HeadCountDownTimer.Enabled = 1
+				Case 4:
+					StartZ = 32 : finalZ = -56 : bHeadMoving = True :HeadCountDownTimer.Enabled = 1
+				Case 5:
+					StartZ = 56 : finalZ = -56 : bHeadMoving = True :HeadCountDownTimer.Enabled = 1
+			End Select
+			OldHeadPos = 1
+        Case 2:
+			Select Case OldHeadPos
+				Case 1:
+					StartZ = -56 : finalZ = -32 : bHeadMoving =  True:HeadCountUpTimer.Enabled = 1
+				Case 2:
+					StartZ = -32 : finalZ = -32 : bHeadMoving = False ':HeadCountDownTimer.Enabled = 1			
+				Case 3:
+					StartZ = -4 : finalZ = -32 : bHeadMoving = True :HeadCountDownTimer.Enabled = 1
+				Case 4:
+					StartZ = 32 : finalZ = -32 : bHeadMoving = True :HeadCountDownTimer.Enabled = 1
+				Case 5:
+					StartZ = 56 : finalZ = -32 : bHeadMoving = True :HeadCountDownTimer.Enabled = 1
+			End Select
+			OldHeadPos = 2
+        Case 3:
+			Select Case OldHeadPos
+				Case 1:
+					StartZ = -56 : finalZ = -4 : bHeadMoving = True :HeadCountUpTimer.Enabled = 1
+				Case 2:
+					StartZ = -32 : finalZ = -4 : bHeadMoving = True :HeadCountUpTimer.Enabled = 1			
+				Case 3:
+					StartZ = -4 : finalZ = -4 : bHeadMoving = False ':HeadTimer.Enabled = 1
+				Case 4:
+					StartZ = 32 : finalZ = -4 : bHeadMoving = True :HeadCountDownTimer.Enabled = 1
+				Case 5:
+					StartZ = 56 : finalZ = -4 : bHeadMoving = True :HeadCountDownTimer.Enabled = 1
+			End Select
+			OldHeadPos = 3
+        Case 4:
+			Select Case OldHeadPos
+				Case 1:
+					StartZ = -56 : finalZ = 32 : bHeadMoving = True :HeadCountUpTimer.Enabled = 1
+				Case 2:
+					StartZ = -32 : finalZ = 32 : bHeadMoving = True :HeadCountUpTimer.Enabled = 1			
+				Case 3:
+					StartZ = -4 : finalZ = 32 : bHeadMoving = True :HeadCountUpTimer.Enabled = 1
+				Case 4:
+					StartZ = 32 : finalZ = 32 : bHeadMoving = False' :HeadTimer.Enabled = 1
+				Case 5:
+					StartZ = 56 : finalZ = 32 : bHeadMoving = True :HeadCountDownTimer.Enabled = 1
+			End Select
+			OldHeadPos = 4
+        Case 5:
+			Select Case OldHeadPos
+				Case 1:
+					StartZ = -56 : finalZ = 56 : bHeadMoving = True : HeadCountUpTimer.Enabled = 1
+				Case 2:
+					StartZ = -32 : finalZ = 56 : bHeadMoving = True : HeadCountUpTimer.Enabled = 1			
+				Case 3:
+					StartZ = -4 : finalZ = 56 : bHeadMoving = True : HeadCountUpTimer.Enabled = 1
+				Case 4:
+					StartZ = 32 : finalZ = 56 : bHeadMoving = True :HeadCountUpTimer.Enabled = 1
+				Case 5:
+					StartZ = 56 : finalZ = 56 : bHeadMoving = False ': HeadTimer.Enabled = 1
+			End Select
+			OldHeadPos = 5
+    End Select
+End Sub
+
+Sub Head1_Hit:HeadPos = 1:UpdateHead:End Sub
+Sub Head2_Hit:HeadPos = 2:UpdateHead:End Sub
+Sub Head3_Hit:HeadPos = 3:UpdateHead:End Sub
+Sub Head4_Hit:HeadPos = 4:UpdateHead:End Sub
+Sub Head5_Hit:HeadPos = 5:UpdateHead:End Sub
+
+Sub HeadCountUpTimer_Timer()
+	if StartZ = finalZ Then bHeadMoving = False : HeadCountUpTimer.Enabled = 0 : Exit Sub
+	StartZ = StartZ + 4
+    If CPHeadFixed And StartZ > finalZ Then StartZ = finalZ
+	CP001.rotZ = StartZ
+	CP002.rotZ = StartZ
+	CP004.rotZ = StartZ
+End Sub
+
+Sub HeadCountDownTimer_Timer()
+	if StartZ = finalZ Then bHeadMoving = False : HeadCountDownTimer.Enabled = 0 :Exit Sub
+	StartZ = StartZ - 4
+    If CPHeadFixed And StartZ < finalZ Then StartZ = finalZ
+	CP001.rotZ = StartZ
+	CP002.rotZ = StartZ
+	CP004.rotZ = StartZ
+End Sub
+' Captain Spaulding lifecycle helpers
+Sub CPPlayVoice(ByVal voiceName)
+    If GameTime < CPVoiceUntil Then
+        If LCase(Left(voiceName, 11)) = "vo_spauldin" Or LCase(Left(voiceName, 9)) = "vo_hahaha" Then Exit Sub
+    End If
+    CPVoiceUntil = GameTime + 2500
+    If CPVoice <> "" Then StopSound CPVoice
+    If CPAnimTimer.Enabled And Not CPMouthEjectPending And Not CPMouthOpen And Not CPCapturePending Then StopCPAnimation
+    CPVoice = voiceName
+    PlaySound voiceName
+End Sub
+
+Sub StopCPAnimation()
+    If CPMouthEjectPending Or CPMouthKickPending Then
+        If bGameInPlay Then Exit Sub
+    End If
+    If CPMouthOpen And bGameInPlay Then Exit Sub
+    If CPHeadFixed Then CPReleaseHead
+    CPCapture.Enabled = False
+    CPMouthTimer.Enabled = False
+    CPMouthOpen = False
+    CPMouthKickPending = False
+    CPMouthEjectPending = False
+    CPMouthTalking = False
+    CPMouthStartMB = False
+    CPCapturePending = False
+    cp004.Visible = False
+    CPAnimTimer.Enabled = False
+    cp001.Visible = True
+    cp002.Visible = False
+    CPAnimCount = 0
+    CPAnimLimit = 0
+End Sub
+
+Sub CPDelayedAnimation(ByVal generation)
+    If generation <> CPGeneration Or Not bGameInPlay Or Tilted Or CPBallEnding Then Exit Sub
+    PlayCPAnimation
+End Sub
+
+Sub CPDelayedEndQuote(ByVal generation)
+    If generation = CPGeneration And Not bGameInPlay Then PlayEndQuote
+End Sub
+
+Sub CPAutoFire(ByVal generation)
+    If generation <> CPGeneration Then Exit Sub
+    CPAutoPending = False
+    If Not bGameInPlay Or Tilted Or CPBallEnding Or Not bBallInPlungerLane Then Exit Sub
+    PlungerIM.AutoFire
+    DOF 120, DOFPulse
+    DOF 124, DOFPulse
+    PlaySoundAt SoundFX("fx_kicker",DOFContactors), swPlungerRest
+    bAutoPlunger = False
+End Sub
+
+Sub CPDelayedMode(ByVal generation)
+    If generation <> CPGeneration Then Exit Sub
+    CPModePending = False
+    If Not bGameInPlay Or Tilted Or CPBallEnding Then Exit Sub
+    If NewMode < 1 Or NewMode > 14 Then Exit Sub
+    If Mode(CurrentPlayer, 0) <> 0 Or Mode(CurrentPlayer, NewMode) <> 2 Then Exit Sub
+    StartMode
+End Sub
+
+Sub CPQueueScoop(ByVal delay)
+    If CPReleasePending Then Exit Sub
+    CPReleasePending = True
+    vpmtimer.AddTimer delay, "CPReleaseScoop " & CPGeneration & " '"
+End Sub
+
+Sub CPReleaseScoop(ByVal generation)
+    If generation <> CPGeneration Then Exit Sub
+    CPReleasePending = False
+    If Not bGameInPlay Then Exit Sub
+    kickBallOut
+End Sub
+
+Sub CPDelayedBonus(ByVal generation)
+    If generation = CPGeneration Then EndOfBall
+End Sub
+
+Sub CPDelayedBonusEnd(ByVal generation)
+    If generation = CPGeneration Then EndOfBall2
+End Sub
+
+' Captain Spaulding virtual lock ball return
+Dim CPCapturePending, CPCaptureID, CPMouthOpen, CPMouthEjectPending, CPMouthStartMB, CPMouthTalking, CPMouthKickPending
+
+Sub CPArmCapture()
+    If CPCapturePending Or CPMouthOpen Or CPMouthEjectPending Then Exit Sub
+    CPCaptureID = ActiveBall.ID
+    CPCapturePending = True
+    CPCapture.Enabled = True
+    CPMouthTimer.Interval = 500
+    CPMouthTimer.Enabled = True
+End Sub
+
+Sub CPCapture_Hit()
+    Dim lockStage, vx, vy, vz
+    If Not CPCapturePending Or ActiveBall.ID <> CPCaptureID Or Not bGameInPlay Or Tilted Then
+        vx = ActiveBall.VelX: vy = ActiveBall.VelY: vz = ActiveBall.VelZ
+        CPCapture.Kick 0, 1
+        ActiveBall.VelX = vx: ActiveBall.VelY = vy: ActiveBall.VelZ = vz
+        Exit Sub
+    End If
+    lockStage = BallsInLock(CurrentPlayer)
+    CPCapturePending = False
+    CPCapture.DestroyBall
+    CPCapture.Enabled = False
+    CPFixHead
+    CPAnimTimer.Enabled = False
+    cp001.Visible = True
+    cp002.Visible = False
+    cp004.Visible = False
+    CPMouthStartMB = False
+    CPMouthEjectPending = True
+    CPMouthTalking = False
+    CPMouthTimer.Enabled = False
+    CPMouthTimer.Interval = 1000
+    CPMouthTimer.Enabled = True
+    Select Case lockStage
+        Case 1, 2
+            PlaySound "YUYUYU"
+            DMD "_", CL("BALL " & lockStage & " LOCKED"), "_", eNone, eNone, eNone, 1000, True, "vo_ball" & lockStage & "locked"
+            BallsInLock(CurrentPlayer) = lockStage + 1
+            UpdateLockLights
+        Case 3
+            PlaySound "YUYUYU"
+            DMD "_", CL("BALL 3 LOCKED"), "_", eNone, eNone, eNone, 1000, True, "vo_ball3locked"
+            BallsInLock(CurrentPlayer) = 4
+            UpdateLockLights
+            LightEffect 2
+            FlashEffect 5
+            CPMouthStartMB = True
+    End Select
+End Sub
+
+Sub CPMouthTimer_Timer()
+    CPMouthTimer.Enabled = False
+    If CPMouthEjectPending Then
+        If Not CPMouthTalking Then
+            If bHeadMoving Then
+                CPMouthTimer.Interval = 50
+                CPMouthTimer.Enabled = True
+                Exit Sub
+            End If
+            CPMouthEjectPending = False
+            PlayCPAnimation
+            CPMouthTalking = True
+            CPMouthEjectPending = True
+            Exit Sub
+        End If
+        CPMouthTalking = False
+        CPMouthEjectPending = False
+        CPAnimTimer.Enabled = False
+        CPMouthOpen = True
+        CPMouthKickPending = True
+        cp001.Visible = False
+        cp002.Visible = False
+        cp004.RotZ = cp001.RotZ
+        cp004.Visible = True
+        CPMouthTimer.Interval = 300
+        CPMouthTimer.Enabled = True
+        Exit Sub
+    End If
+    If CPMouthOpen And CPMouthKickPending Then
+        CPMouthKickPending = False
+        cpkicker.Enabled = True
+        cpkicker.CreateSizedBallWithMass BallSize / 2, BallMass
+        cpkicker.Kick 0, 60, 0.8
+        PlaySoundAt "WarehouseKick", cpkicker
+        If CPMouthStartMB Then
+            CPMouthStartMB = False
+            StartJasonMultiball
+        End If
+        CPMouthTimer.Interval = 1200
+        CPMouthTimer.Enabled = True
+        Exit Sub
+    End If
+    CPCapture.Enabled = False
+    CPCapturePending = False
+    If CPMouthOpen Then
+        CPMouthOpen = False
+        cp004.Visible = False
+        cp002.Visible = False
+        cp001.Visible = True
+        CPReleaseHead
+    End If
+End Sub
+
+' Fixed head position during virtual lock ejection
+Sub CPFixHead()
+    CPHeadFixed = True
+    HeadCountUpTimer.Enabled = False
+    HeadCountDownTimer.Enabled = False
+    StartZ = cp001.RotZ
+    finalZ = CPEjectHeadZ
+    bHeadMoving = (StartZ <> finalZ)
+    If StartZ < finalZ Then HeadCountUpTimer.Enabled = True
+    If StartZ > finalZ Then HeadCountDownTimer.Enabled = True
+    If Not bHeadMoving Then
+        cp002.RotZ = finalZ
+        cp004.RotZ = finalZ
+        Primitive005.RotZ = finalZ
+    End If
+End Sub
+
+Sub CPReleaseHead()
+    HeadCountUpTimer.Enabled = False
+    HeadCountDownTimer.Enabled = False
+    CPHeadFixed = False
+    bHeadMoving = False
+    ' Restore the center reference before resuming normal tracking.
+    StartZ = CPEjectHeadZ
+    finalZ = CPEjectHeadZ
+    cp001.RotZ = StartZ
+    cp002.RotZ = StartZ
+    cp004.RotZ = StartZ
+    Primitive005.RotZ = StartZ
+    OldHeadPos = 3
+    UpdateHead
+End Sub
+
+Sub CPStartPendingMB()
+    If Not bGameInPlay Or Tilted Or CPBallEnding Or bBallInPlungerLane Or bSkillshotReady Then Exit Sub
+    If BallsOnPlayfield <> 1 Or mBalls2Eject > 0 Or bMultiBallMode Then Exit Sub
+    If CPMouthEjectPending Or CPMouthKickPending Or CPMouthOpen Then Exit Sub
+    If bJasonMBStarted Or bFreddyMBStarted Or bMichaelMBStarted Or NewMode = 15 Then Exit Sub
+    If CPPendingMB(CurrentPlayer, 1) > 0 Then
+        CPPendingMB(CurrentPlayer, 1) = CPPendingMB(CurrentPlayer, 1) - 1
+        StartJasonMultiball
+    ElseIf CPPendingMB(CurrentPlayer, 2) > 0 Then
+        CPPendingMB(CurrentPlayer, 2) = CPPendingMB(CurrentPlayer, 2) - 1
+        StartFreddyMultiball
+    ElseIf CPPendingMB(CurrentPlayer, 3) > 0 Then
+        CPPendingMB(CurrentPlayer, 3) = CPPendingMB(CurrentPlayer, 3) - 1
+        StartMichaelMultiball
+    End If
 End Sub
