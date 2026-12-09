@@ -1,17 +1,22 @@
 ---
-enabled: false
-fps: 55
+fps: 60
 pupArchiveFormat: "rar"
 pupArchiveRoot: "fallout"
-pupChecksum: "03f29d4515017dfcfbe5a51504863a3f"
+pupChecksum: "03F29D4515017DFCFBE5A51504863A3F"
 pupRequired: true
+pupVersion: "1.0"
 pupVPSId: "XqsrKS4lpF"
-romChecksum: "e427cf6dd232a791191ac94e583688bc"
-romNotes: "Use rom included with VPX"
-romVPSId: "8KEkqK9jYd"
+romChecksum: "E427CF6DD232A791191AC94E583688BC"
+romVPSId: "LAGYyyiViZ"
+specialDMDArchiveRoot: "Fallout Vault Edition 2.0 (LTek 2024)/Fallout.FlexDMD"
+specialDMDBundled: true
+specialDMDType: "FlexDMD"
 tableVPSId: "7lRqLeldtK"
 testers:
   - "Wraith"
   - "mrandromeda"
-vpxChecksum: "a2874742de5186b402fb05cbf98be255"
+vpxArchiveFormat: "zip"
+vpxChecksum:
+  - "A2874742DE5186B402FB05CBF98BE255"
+  - "41ED3120FF03EE5D3EA4D6C378849541"
 vpxVPSId: "mUYcb63dvR"
