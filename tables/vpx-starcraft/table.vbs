@@ -1,7 +1,7 @@
 '     ___| __ __|   \      _ \    ___|   _ \      \     ____| __ __|
 '   \___ \    |    _ \    |   |  |      |   |    _ \    |        |
 '         |   |   ___ \   __ <   |      __ <    ___ \   __|      |
-'   _____/   _| _/    _\ _| \_\ \____| _| \_\ _/    _\ _|       _|  v1.2
+'   _____/   _| _/    _\ _| \_\ \____| _| \_\ _/    _\ _|       _|  v1.2.1
 
 'A RESKIN OF...
 '*******************************************************
@@ -29,11 +29,12 @@
 '      * Planet/Map 6: Zerg vs Terran
 '      Victory screens after completing each.
 '      Mine resources by hitting slings to complete buildings and farms/depots/overloards. Plus many surprises along the way!  Enjoy!
-'v1.01 Ramp alignment fixed
-'v1.02 Added low graphics option in f12 menu and optimized file sizes and code
-'v1.10 RACE SWAP WITH RIGHT MAGNA SAVE! (only active on first launch of the table, before the game is started).  Added color accents for Protoss and Zerg races into playfields.
-'      Added GI and ramp colors for Protoss \ Zerg races, these can be turned off in the f12 menu.
-'v1.20 Fixed major bug with lights on sequential playfields do not work.  Fixed starting race bug with v1.1 code.  Adjusted race symbols on planets to be a bit more dim. 
+' v1.0.1 Ramp alignment fixed
+' v1.0.2 Added low graphics option in f12 menu and optimized file sizes and code
+' v1.1.0 RACE SWAP WITH RIGHT MAGNA SAVE! (only active on first launch of the table, before the game is started).  Added color accents for Protoss and Zerg races into playfields.
+'        Added GI and ramp colors for Protoss \ Zerg races, these can be turned off in the f12 menu.
+' v1.2.0 Fixed major bug with lights on sequential playfields not working.  Fixed starting race bug with v1.1 code and a few other related things.  Adjusted race symbols on planets to be dimmer.
+' v1.2.1 Bug fix with kids mode 
 '*******************************************************
 '*******************************************************
 
@@ -124,11 +125,12 @@
 '      * Planet/Map 6: Zerg vs Terran
 '      Victory screens after completing each.
 '      Mine resources by hitting slings to complete buildings and farms/depots/overloards. Plus many surprises along the way!  Enjoy!
-'v1.01 Ramp alignment fixed
-'v1.02 Added low graphics option in f12 menu and optimized file sizes and code
-'v1.10 RACE SWAP WITH RIGHT MAGNA SAVE! (only active on first launch of the table, before the game is started).  Added color accents for Protoss and Zerg races into playfields.
-'      Added GI and ramp colors for Protoss \ Zerg races, these can be turned off in the f12 menu.
-'v1.20 Fixed major bug with lights on sequential playfields do not work.  Fixed starting race bug with v1.1 code.  Adjusted race symbols on planets to be a bit more dim.
+' v1.0.1 Ramp alignment fixed
+' v1.0.2 Added low graphics option in f12 menu and optimized file sizes and code
+' v1.1.0 RACE SWAP WITH RIGHT MAGNA SAVE! (only active on first launch of the table, before the game is started).  Added color accents for Protoss and Zerg races into playfields.
+'        Added GI and ramp colors for Protoss \ Zerg races, these can be turned off in the f12 menu.
+' v1.2.0 Fixed major bug with lights on sequential playfields not working.  Fixed starting race bug with v1.1 code and a few other related things.  Adjusted race symbols on planets to be dimmer.
+' v1.2.1 Bug fix with kids mode 
 '*******************************************************
 '*******************************************************
 
