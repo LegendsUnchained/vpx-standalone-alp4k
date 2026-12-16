@@ -1,11 +1,12 @@
 ---
-backglassVPSId: "3l0Zvt8R__"
-backglassChecksum: "5977d1f16967aa539e5dd3bc5c18ead0"
+backglassChecksum: "5977D1F16967AA539E5DD3BC5C18EAD0"
 backglassNotes: "Download - Centaur (Bally 1981).zip"
+backglassVPSId: "3l0Zvt8R__"
 fps: 60
-romVPSId: "ayWJ44_J"
 romChecksum: "A4DC0C753D1C1E5F6D573478A7D17CF2"
 romNotes: "Download - centaur.zip"
+romVPSId: "ayWJ44_J"
+tableNotes: "Download 'Centaur (Bally 1981)_Bigus(MOD)3.0.vpx.zip'"
 tableVPSId: "qoSWmS2e"
 tagline: "Destroy Centaur!"
 testers:
@@ -14,5 +15,5 @@ testers:
   - "Boris"
   - "OminousOsie"
   - "Coffee Joe"
+vpxChecksum: "AB89A3A981DE71F323087D596248933A"
 vpxVPSId: "jafdLbK1"
-vpxChecksum: "8ea5708c07736287d23766f39a51ade6"
