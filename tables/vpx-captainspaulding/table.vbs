@@ -105,6 +105,7 @@ Const LiveViewVRSim = 0' 0 = Default, 1 = View table in VR mode in "Live View Ed
 
 ' VR uses FlexDMD to display DMD.
 Dim VR_Obj, VRMode
+VRMode = False
 
 If RenderingMode = 2 or LiveViewVRSim = 1 Then
 	VRMode = True
@@ -119,6 +120,8 @@ Else
 	For Each VR_Obj in VRCabinet:VR_Obj.Visible = 0:Next
 	For Each VR_Obj in VR_Room:VR_Obj.Visible = 0:Next
 End If
+VR_DMD.Visible = VRMode
+If VRMode Then UseFlexDMD = True
 
 ' Define Global Variables
 Dim RemoveTrustPost
@@ -198,6 +201,7 @@ InitFrameTime = 0
 FrameTimer.Interval = -1
 Sub FrameTimer_Timer() 'The frame timer interval should be -1, so executes at the display frame rate
     If bGameInPlay Then CPStartPendingMB
+    If VRMode Then UpdateVRScriptDMD
 	FrameTime = GameTime - InitFrameTime
 	InitFrameTime = GameTime	'Count frametime
 	'Add animation stuff here
@@ -499,6 +503,10 @@ Sub Table1_KeyDown(ByVal Keycode)
         If keycode = LeftTiltKey Then CheckTilt 'only check the tilt during game
         If keycode = RightTiltKey Then CheckTilt
         If keycode = CenterTiltKey Then CheckTilt
+        If keycode = 20 And keycode <> LeftTiltKey And keycode <> RightTiltKey And keycode <> CenterTiltKey Then
+            SoundNudgeCenter
+            CheckTilt
+        End If
 
         If keycode = LeftFlipperKey Then SolLFlipper 1:InstantInfoTimer.Enabled = True:RotateLaneLights 1:PinCab_Left_Flipper_Button.X = PinCab_Left_Flipper_Button.X + 10
         If keycode = RightFlipperKey Then SolRFlipper 1:InstantInfoTimer.Enabled = True:RotateLaneLights 0:PinCab_Right_Flipper_Button.X = PinCab_Right_Flipper_Button.X - 10
@@ -2208,6 +2216,16 @@ Dim dqSound(256)
 
 Dim FlexDMD
 Dim DMDScene
+
+Sub UpdateVRScriptDMD()
+    If Not UseFlexDMD Then Exit Sub
+    If Not IsObject(FlexDMD) Then Exit Sub
+    If FlexDMD Is Nothing Then Exit Sub
+    If Not FlexDMD.Run Then Exit Sub
+    DMDWidth = FlexDMD.Width
+    DMDHeight = FlexDMD.Height
+    DMDColoredPixels = FlexDMD.DmdColoredPixels
+End Sub
 
 Sub DMD_Init() 'default/startup values
     If UseFlexDMD Then
