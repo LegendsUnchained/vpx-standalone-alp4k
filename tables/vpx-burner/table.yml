@@ -4,7 +4,7 @@ backglassChecksum: "7E2499B23209297235173210ADC0D01B"
 backglassNotes: "Download Burner (original 2026).directb2s.zip (Bundled)"
 fps: 60
 mainNotes: "Download the following files, after you've downloaded everything click Next."
-tableNotes: "Download 'Burner (original 2026) [jpsalas 2026 - v7].zip'"
+tableNotes: "Download 'Burner (original 2026) [jpsalas 2026 - v701].zip'"
 tableVPSId: "R350bsxL83"
 tagline: "In memory of Enzo Sciotti"
 testers:
@@ -12,5 +12,5 @@ testers:
   - "PBW23"
   - "Missile Toad"
   - "pointdablame"
-vpxChecksum: "CE1B162791EEBBC8C6E02FDFA108142A"
+vpxChecksum: "F6BDC5C79C4F5BE5408B82F40265C731"
 vpxVPSId: "F7NPQc3KoS"
