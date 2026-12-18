@@ -147,7 +147,7 @@ Const MFlippersDecals = 0			'Shows Custom Mini Flippers Decals (0= no, 1= yes)
 Const SideCabDecals = 2				'0 - Standard Black Wooden Sideblades, 1 - Custom Fire Sideblades, 2 - Custom Decal Sideblades 
 Const FIREButtonLight = 0			'Light the apron decal when FIRE button is on, useful for pincabs (0= no, 1= yes)
 Const OutLaneDifficulty = 1         '0 - Easy, 1 - Normal, 2 - Hard
-Const UseLaunchButtonForCannon = 0	'0 - False, 1 - True
+Const UseLaunchButtonForCannon = 1	'0 - False, 1 - True
 
 '************************************************************************
 '							CABINET MODE
