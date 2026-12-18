@@ -1,0 +1,20 @@
+---
+backglassBundled: true
+backglassChecksum: "C3375A219D4D6AB299121CF278A656BF"
+backglassNotes: "'Included with table download'"
+fps: 60
+romChecksum: "70A0D63ACF2CB9082335CE4D192BB21C"
+romNotes: "Download - 'stest.zip'"
+romUrlOverride: "https://vpuniverse.com/files/file/1670-stestzip/"
+romVersionOverride: "stest"
+tableNotes: "Download - 'Mickey Maus Happy Chrismas 2022 .zip'"
+tableVPSId: "P3W0OuTGxW"
+tagline: >-
+  'Christmas isn't about the candy canes or lights all aglow, it's the hearts that we touch and the care that we show.'
+testers:
+  - "Rocjr73"
+  - "PBW23"
+  - "Missile Toad"
+  - "Curt"
+vpxChecksum: "F91B2DF3DCEAC8B17B1E54F840EFB3A8"
+vpxVPSId: "aGXHlKGcEC"
