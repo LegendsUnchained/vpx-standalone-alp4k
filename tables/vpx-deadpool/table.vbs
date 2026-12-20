@@ -1,5 +1,5 @@
 ' ****************************************************************
-'        JP's Deadpool v7.0.0 for VISUAL PINBALL X 10.8
+'        JP's Deadpool v7.0.2 for VISUAL PINBALL X 10.8
 ' ****************************************************************
 'On the DOF website put Exxx
 'DOF some updating by outhere
@@ -72,7 +72,7 @@ End Sub
 
 ' Define any Constants
 Const cGameName = "jpsdeadpool"
-Const myVersion = "7.0.0"
+Const myVersion = "7.0.2"
 Const MaxPlayers = 4          ' from 1 to 4
 Const BallSaverTime = 20      ' in seconds of the first ball
 Const MaxMultiplier = 5       ' limit playfield multiplier
@@ -242,7 +242,7 @@ Sub Table1_KeyDown(ByVal Keycode)
     If keycode = LeftTiltKey Then Nudge 90, 2:PlaySound "fx_nudge", 0, 1, -0.1, 0.25
     If keycode = RightTiltKey Then Nudge 270, 2:PlaySound "fx_nudge", 0, 1, 0.1, 0.25
     If keycode = CenterTiltKey Then Nudge 0, 2:PlaySound "fx_nudge", 0, 1, 1, 0.25
-    If keycode = MechanicalTilt Then CheckTilt 'original & EM tables
+    ' MechanicalTilt is handled below, only while a game is in play
     If Keycode = AddCreditKey OR Keycode = AddCreditKey2 Then
         Credits = Credits + 1
         if bFreePlay = False Then DOF 125, DOFOn
@@ -305,7 +305,7 @@ Sub Table1_KeyDown(ByVal Keycode)
                 End If
             End If
         End If
-    Else ' If (GameInPlay)
+    ElseIf NOT bGameInPlay Then
 
         If keycode = StartGameKey Then
             If(bFreePlay = True) Then
@@ -577,6 +577,8 @@ Sub TiltRecoveryTimer_Timer()
     ' if all the balls have been drained then..
     If(BallsOnPlayfield = 0) Then
         ' do the normal end of ball thing (this doesn't give a bonus if the table is tilted)
+        bMultiBallMode = False
+        StopMBmodes 'also stop multiball modes after a tilt
         vpmtimer.Addtimer 2000, "EndOfBall() '"
         TiltRecoveryTimer.Enabled = False
     End If
@@ -690,7 +692,7 @@ Sub GIUpdateTimer_Timer
     tmp = Getballs
     If UBound(tmp) <> OldGiState Then
         OldGiState = Ubound(tmp)
-        If UBound(tmp) = -1 Then '-1 means no balls, 0 is the first captive ball, 1 is the second captive ball...)
+        If UBound(tmp) = lob - 1 Then '-1 means no balls, 0 is the first captive ball, 1 is the second captive ball...)
             GiOff                ' turn off the gi if no active balls on the table, we could also have used the variable ballsonplayfield.
         Else
             Gion
@@ -873,7 +875,7 @@ Const Pi=3.1415926535
 
 ' physics 2026
 
-Const maxvel = 52 'max ball velocity during game play. EM: 20-35  SS: 35-50
+Const maxvel = 55 'max ball velocity during game play. EM: 20-35  SS: 35-50
 
 ' rolling routines
 
@@ -935,21 +937,10 @@ Sub RollingTimer_Timer()
         BOT(b).AngMomZ = BOT(b).AngMomZ * 0.95
 
         ' jps ball speed control 2
-        If ABS(BallVel(BOT(b) ) )> maxvel Then
-            If BOT(b).VelX <> 0 Then
-                speedfactorx = ABS(maxvel / BOT(b).VelX)
-                If speedfactorx <1 Then
-                    BOT(b).VelX = BOT(b).VelX * speedfactorx
-                    BOT(b).VelY = BOT(b).VelY * speedfactorx
-                End If
-            End If
-            If BOT(b).VelY <> 0 Then
-                speedfactory = ABS(maxvel / BOT(b).VelY)
-                If speedfactory <1 Then
-                    BOT(b).VelX = BOT(b).VelX * speedfactory
-                    BOT(b).VelY = BOT(b).VelY * speedfactory
-                End If
-            End If
+        If BallVel(BOT(b) ) > maxvel Then
+            speedfactorx = maxvel / BallVel(BOT(b) )
+            BOT(b).VelX = BOT(b).VelX * speedfactorx
+            BOT(b).VelY = BOT(b).VelY * speedfactorx
         End If
     Next
 End Sub
@@ -2352,8 +2343,8 @@ Function ExpandLine(TempStr, id) 'id is the number of the dmd line
     If TempStr = "" Then
         TempStr = Space(dCharsPerLine(id) )
     Else
-        if(Len(TempStr)> Space(dCharsPerLine(id) ) ) Then
-            TempStr = Left(TempStr, Space(dCharsPerLine(id) ) )
+        if(Len(TempStr)> dCharsPerLine(id) ) Then
+            TempStr = Left(TempStr, dCharsPerLine(id) )
         Else
             if(Len(TempStr) <dCharsPerLine(id) ) Then
                 TempStr = TempStr & Space(dCharsPerLine(id) - Len(TempStr) )
@@ -3888,8 +3879,8 @@ Sub Trigger010_Hit 'left loop
         NinjaMBCheckHits
     End If
     If bLilDPMB AND LilDPHits> 8 AND LilDPLights(1) = 2 Then 'second part of the LilDP multiball
-        LilDPCheckHits
         LilDPLights(1) = 0:li054.State = 0
+        LilDPCheckHits
     End If
     If bDiscoLoopsEnabled AND LastSwitchHit = "Trigger005" Then
         Jackpot(CurrentPlayer) = DiscoLoopsValue(CurrentPlayer)
@@ -3956,7 +3947,7 @@ Sub Trigger005_Hit 'right loop
         LilDPCheckHits
         li059.State = 0:LilDPLights(6) = 0
     End If
-    If bDiscoLoopsEnabled AND LastSwitchHit = "Trigger005" Then
+    If bDiscoLoopsEnabled AND LastSwitchHit = "Trigger010" Then
         Jackpot(CurrentPlayer) = DiscoLoopsValue(CurrentPlayer)
         DiscoLoopsValue(CurrentPlayer) = DiscoLoopsValue(CurrentPlayer) + 150000
         AwardJackpot
@@ -4091,8 +4082,8 @@ Sub Trigger014_Hit 'wolverine loop
         NinjaMBCheckHits
     End If
     If bLilDPMB AND LilDPHits> 8 AND LilDPLights(4) = 2 Then 'second part of the LilDP multiball
-        LilDPCheckHits
         li071.State = 0:LilDPLights(4) = 0
+        LilDPCheckHits
     End If
     CheckCombo "Trigger014"
     Select Case Battle(CurrentPLayer, 0)
@@ -4689,7 +4680,7 @@ Sub Spinner001_Spin 'dazzler
         Addscore 1000
         CheckBerserker                 'check for the number of hits to start Berserker rage
     End If
-    If bLilDPMB AND LilDPHits> 14 Then 'second part of the LilDP multiball
+    If bLilDPMB AND LilDPHits >= 14 Then 'second part of the LilDP multiball
         Addscore 500000
     End If
     If bDiscoEnabled = False Then            'count the spins when not in Disco Mode
@@ -4714,7 +4705,7 @@ Sub Spinner002_Spin 'wolverine
         Addscore 1000
         CheckBerserker                 'check for the number of hits to start Berserker rage
     End If
-    If bLilDPMB AND LilDPHits> 14 Then 'second part of the LilDP multiball
+    If bLilDPMB AND LilDPHits >= 14 Then 'second part of the LilDP multiball
         Addscore 500000
     End If
     If bDiscoMBEnabled Then 'increase the Disco Super Jackpot
@@ -4754,6 +4745,10 @@ Sub HellHouse_Hit
     Addscore 25000
     HellHouse.destroyball
     BallsinHole = BallsInHole + 1
+    If Tilted Then
+        vpmtimer.addtimer 1500, "kickBallOut '"
+        Exit Sub
+    End If
     li056.State = 0
     Flashforms flasher012, 800, 50, 0
     ' check modes
@@ -4977,8 +4972,10 @@ Sub StartChooseBattle
     If NOT bChooseBattle Then
         DMD " CHOOSE YOUR BATTLE", "", "", eNone, eNone, eNone, 2000, True, "vo_chooseyourbattle" : pupevent 830
         bChooseBattle = True
+        BattlesToChoose = 3
         If BattlesWon(CurrentPlayer)> 2 Then BattlesToChoose = 6
         If BattlesWon(CurrentPlayer)> 5 Then BattlesToChoose = 7
+        If Battlenr> BattlesToChoose Then Battlenr = 1
         vpmtimer.addtimer 2000, "UpdateDMDBattle '"
     End If
 End Sub
@@ -5069,6 +5066,7 @@ Sub StartBattle(n)
             ChangeGiIntensity 2
         Case 5 'Megalodon
             DMD "   SHOOT RED SHOTS", " TO ATTACK MEGALODON", "d_megalodon", eNone, eNone, eNone, 3000, True, "vo_shootflashingshots" : pupevent 835
+            Flasher006.visible = 1
             For each x in aArrows
                 SetLightColor x, blue, 1
             Next
@@ -5107,7 +5105,7 @@ Sub StartBattle(n)
             End Select
             AddMultiball 1
             OpenGates
-            MrSinisterTimer.Interval = 120 + dazzlerValue
+            MrSinisterTimer.Interval = (120 + dazzlerValue) * 1000
             MrSinisterTimer.Enabled = 1
             ChangeGi Blue
             ChangeGiIntensity 2
@@ -5135,7 +5133,7 @@ Sub CheckBattle 'called after each target or lane hit to change lights and check
                 WinBattle
             ElseIF LifeLeft(CurrentPlayer, 1) <7 Then 'end the target hits and start the lane hits
                 LightSeqDPtargets.StopPlay
-                If BattleLights(3) = 2 Then
+                If BattleLights(1) = 2 Then
                     TurnOffArrows
                     BattleLights(2) = 2:BattleLights(5) = 2
                 Else
@@ -5153,6 +5151,7 @@ Sub CheckBattle 'called after each target or lane hit to change lights and check
                 BattleLights(2) = 2:BattleLights(4) = 2:BattleLights(5) = 2
             ElseIF LifeLeft(CurrentPlayer, 2) <10 Then
                 BattleLights(2) = 2:li071.State = 0:BattleLights(5) = 2
+                BattleLights(4) = 0
             End If
         Case 3                                      'Sabretooth
             LifeLeft(CurrentPlayer, 3) = LifeLeft(CurrentPlayer, 3) -(AttackPower / 4) * WolverineValue
@@ -5209,9 +5208,9 @@ Sub CheckBattle 'called after each target or lane hit to change lights and check
                 turnOffarrows
                 SetLightColor li056, red, 2
                 WinBattle
-            ElseIF LifeLeft(CurrentPlayer, 5) <3 Then 'enable superjackpot at the colossus target
+            ElseIF LifeLeft(CurrentPlayer, 6) <3 Then 'enable superjackpot at the colossus target
                 li069.State = 2
-            ElseIF LifeLeft(CurrentPlayer, 5) <7 Then 'enable superjackpot at the colossus target
+            ElseIF LifeLeft(CurrentPlayer, 6) <7 Then 'enable superjackpot at the colossus target
                 li069.State = 2
             End If
         Case 7                                      'MrSinister
@@ -5432,7 +5431,7 @@ Sub CheckCombo(n)
     If n = OldCombo Then StopCombo:Exit Sub                   'repeated shot so stop the combos
 
     If n = "Trigger013" AND LastSwitchHit = "Trigger010" Then 'NinjaApocalypse
-        DMD CL(0, "NINJA"), CL(1, "APOCAYPSE"), "d_ninjamb", eNone, eNone, eNone, 1500, True, "vo_supercombo" : pupevent 854
+        DMD CL(0, "NINJA"), CL(1, "APOCALYPSE"), "d_ninjamb", eNone, eNone, eNone, 1500, True, "vo_supercombo" : pupevent 854
         For x = 1 to 10
             CheckNinjaStars
         Next
@@ -5583,6 +5582,7 @@ Sub StopMechSuitMB
     Dim i
     For i = 1 to 6:MechSuitLights(i) = 0:Next
     bMechSuitMBStarted = False
+    bMechSuitMBSJackpot = False
     ChangeSong
     li047.State = 0
     li054.State = 0
@@ -5601,6 +5601,10 @@ End Sub
 
 Sub Lock_Hit
     Dim i, tmp               'time to kick the ball
+    If Tilted Then
+        vpmtimer.addtimer 1500, "ExitLock '"
+        Exit Sub
+    End If
     tmp = 1500
     IF bNinjaMBSJackpot Then 'Award Ninja MB Super Jackpot
         SuperJackpot(CurrentPlayer) = NinjaMBJackpot(CurrentPlayer) * 6
@@ -5932,9 +5936,16 @@ Sub Table1_OptionEvent(ByVal eventId)
     ' Music Volume
     SongVolume = Table1.Option("Music Volume", 0, 1, 0.1, 0.2, 0)
     If bMusicOn Then
-        ChangeSong
+        If bGameInPlay Then
+            ChangeSong
+        Else 'restart the title music with the chosen volume
+            StopSound Song
+            Song = ""
+            RandomTitleTrack
+        End If
     Else
         StopSound Song
+        Song = ""
     End If
 
     ' Table's Slope
