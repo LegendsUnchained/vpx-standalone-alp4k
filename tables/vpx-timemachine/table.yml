@@ -1,12 +1,15 @@
 ---
 backglassChecksum: "3533C85ECC92094BE9B4F0D615239E86"
+backglassNotes: "Download - 'Time Machine (1988).zip'"
 backglassVPSId: "krHvJ7bEBC"
 fps: 60
 romChecksum: "680BC17293E71AF7531A11A9B4147AE3"
+romNotes: "Download - 'tmac_a24.zip'"
 romVPSId: "DZintBBl"
+tableNotes: "Download - 'Time Machine (Data East 1988) v.2.4.2.zip:'"
 tableVPSId: "pQsqGpS1"
 testers:
   - "PBW23"
   - "Wraith"
-vpxChecksum: "2073B7E43987EB270153155B15512753"
+vpxChecksum: "E74FF2DE9715BD1AA9150710A9D99134"
 vpxVPSId: "uzvM4j_Dru"

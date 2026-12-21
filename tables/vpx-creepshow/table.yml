@@ -1,0 +1,30 @@
+---
+backglassChecksum: "462398ED1FFA847BB3C55A952BE3C59D"
+backglassNotes: "Download - 'Creepshow (Original 2022).zip'"
+backglassVPSId: "NGiJ10E8X3"
+coloredROMBundled: true
+coloredROMChecksum:
+  - "D21930A365FCF9475FB1197D3BEA70CF"
+  - "DC94104676766D5552C990EB29CC59E5"
+coloredROMNotes: "'included in installation.rar folder'"
+coloredROMPin2DMD: true
+fps: 60
+romChecksum: "4A30518B85CE5A4E7E3F6BC13834E5B3"
+romNotes: "Download - 'tftc_400.zip'"
+romVPSId: "CH4yMuBmhK"
+tableNotes: "Download - 'Creepshow.vpx'"
+tableVPSId: "FfjzhB3z"
+tagline: "“The Most Fun You'll Ever Have BEING SCARED!”"
+testers:
+  - "Rocjr73"
+vpxChecksum: "7E15EA79973CCA1167B0A7458B1D06EB"
+vpxVPSId: "VcsBp0F_"
+specialDMDArchiveFormat: "rar"
+specialDMDChecksum: "FCED27F2B935C9249833CBC645E8AAD9"
+specialDMDNotes: >-
+  Download - "installation.rar"
+specialDMDArchiveRoot: "medias/Music"
+specialDMDType: "FlexDMD"
+postInstallRename:
+  - source: "medias/Music"
+    destination: "music"

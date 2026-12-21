@@ -63,7 +63,7 @@
 'nFozzy himself to be more in line with the blueprint.  He also fixed the right and left ramps to be true to the real table.  
 'nFozzy has graced this table with his experience to make it table amazing to play.
 '
-'This table was a mod of Sixto's AC/DC VR Room, where we made it a hybrid table.
+'This table was a mod of Sixtoe's AC/DC VR Room, where we made it a hybrid table.
 '
 'Fluffhead35 - Fleep, nFozzy physics, dynamic shadows, drop target code and new drop targets, 3d inserts, added new flipper bats, lighting tweaks, 
 '              added Lampz code, adjusted nudge
@@ -121,6 +121,13 @@
 '1.1   Release
 '1.1.1 - apophis - Quick patch for GI intensity issue. No visual tuning done.
 '1.1.2 - Sixtoe - Added timer information to insert lamps
+'1.1.3 - Sixtoe - Tweaked GI and flash lighting, needs new VPX
+'1.1.4 - mcarter78 - Fixed flasher relay sounds for modulated output, removed targetbouncer from lower sling posts, added option to use launch button for cannon
+'1.1.5 - apophis - Added script diff patch. Physics updated to 10.9. Converted mech sfx to mono OGG. Converted some images to WEBP. Removed legacy desktop textbox DMD and related table option. Tweaked bell damping.
+'1.2 RC1 - Sixtoe - Did stuff
+'1.2 RC2 - apophis - Reduced pf reflection strength to 9. Fixed some mech sfx issues. Converted PF_Text from ramp to flasher.
+'1.2 RC3 - Sixtoe - Other physics tweaks, blocker walls, enabled some hit events, other small tweaks
+'1.3 - Release Version
 
 Option explicit
 Randomize
@@ -140,6 +147,7 @@ Const MFlippersDecals = 0			'Shows Custom Mini Flippers Decals (0= no, 1= yes)
 Const SideCabDecals = 2				'0 - Standard Black Wooden Sideblades, 1 - Custom Fire Sideblades, 2 - Custom Decal Sideblades 
 Const FIREButtonLight = 0			'Light the apron decal when FIRE button is on, useful for pincabs (0= no, 1= yes)
 Const OutLaneDifficulty = 1         '0 - Easy, 1 - Normal, 2 - Hard
+Const UseLaunchButtonForCannon = 1	'0 - False, 1 - True
 
 '************************************************************************
 '							CABINET MODE
@@ -192,7 +200,6 @@ DesktopMode = ACDC.ShowDT : CustomDMD = False
 If Right(cGamename,1)="c" Then CustomDMD= False
 If CustomDMD OR (NOT DesktopMode AND NOT CustomDMD) Then UseVPMDMD = False		'hides the internal VPMDMD when using the color ROM or when table is in Full Screen and color ROM is not in use
 If DesktopMode AND NOT CustomDMD Then UseVPMDMD = True							'shows the internal VPMDMD when in desktop mode and color ROM is not in use
-Scoretext.visible = NOT CustomDMD												'hides the textbox when using the color ROM
 
 LoadVPM "03060000", "Sam.VBS", 3.54
 
@@ -201,8 +208,8 @@ LoadVPM "03060000", "Sam.VBS", 3.54
 '********************
 
 Const UseSolenoids = 1
-Const UseLamps = 1
-Const UseGI = 1
+Const UseLamps = 0
+Const UseGI = 0
 Const UseSync = 0
 Const HandleMech = 0
 
@@ -330,8 +337,8 @@ End Sub
 
 sub BallSearch() ' check for down drop targets on start (pinmame reset)
 	dim i : for i = 0 to uBound(DTArray) 
-		if DTarray(i)(2).transz <> 0 then ' this seems like not an ideal way to do this
-			Controller.switch(DTarray(i)(3) ) = 1 
+		if DTArray(i).prim.transz <> 0 then ' this seems like not an ideal way to do this
+			Controller.switch(DTArray(i).sw ) = 1
 		end if 
 	Next
 	bstrough.Update
@@ -345,7 +352,6 @@ end Sub
 	If RenderingMode = 2 Then VRRoom = VRRoomChoice Else VRRoom = 0
 	DIM VRThings
 	If VRRoom > 0 Then
-		ScoreText.visible = 0
 		If VRRoom = 1 Then
 			for each VRThings in VR_Room:VRThings.visible = 1:Next
 			for each VRThings in VR_Room2:VRThings.visible = 0:Next
@@ -394,8 +400,11 @@ Sub ACDC_KeyDown(ByVal Keycode)
 	If keycode = LeftTiltKey Then Nudge 90, 1:SoundNudgeLeft()
 	If keycode = RightTiltKey Then Nudge 270, 1:SoundNudgeRight()
 	If keycode = CenterTiltKey Then Nudge 0, 1:SoundNudgeCenter()
-	If KeyCode = PlungerKey Then Plunger.Pullback: SoundPlungerPull()
-	If KeyCode = PlungerKey OR KeyCode = LockbarKey Then Controller.Switch(64)=1 :PushButton_002.Z =PushButton_002.Z -6	:PushButton_001.Z =PushButton_001.Z -6		'FIRE Button, mapped to the right magna save
+	If KeyCode = PlungerKey Then 
+		Plunger.Pullback: SoundPlungerPull()
+		If UseLaunchButtonForCannon Then Controller.Switch(64)=1
+	End If
+	If KeyCode = RightMagnaSave OR KeyCode = LockbarKey Then Controller.Switch(64)=1 :PushButton_002.Z =PushButton_002.Z -6	:PushButton_001.Z =PushButton_001.Z -6		'FIRE Button, mapped to the right magna save
 	If keycode = keyFront Then Controller.Switch(15) = 1 :PinCab_Tournament_Button.Y =PinCab_Tournament_Button.Y -2			'tournament
 	If keycode = StartGameKey Then BallSearch : Controller.Switch(16)  = 1 :PinCab_Start_Button.Y = PinCab_Start_Button.Y -2 :PinCab_Start_Button_Inner_Ring.Y = PinCab_Start_Button_Inner_Ring.Y -2	
 	If keycode = keyInsertCoin1 or keycode = keyInsertCoin2 or keycode = keyInsertCoin3 or keycode = keyInsertCoin4 Then
@@ -414,8 +423,12 @@ Sub ACDC_KeyUp(ByVal Keycode)
 	If keycode = keyFront Then Controller.Switch(15) = 0
 	If keycode = LeftFlipperKey  Then FlipperDeActivate LeftFlipper, LFPress :   Controller.Switch(88) = 0 :PinCab_Flipper_Button_Left.X = PinCab_Flipper_Button_Left.X -6		'Mini PF flipper switch
 	If keycode = RightFlipperKey  Then FlipperDeActivate RightFlipper, RFPress : Controller.Switch(86) = 0 :PinCab_Flipper_Button_Right.X = PinCab_Flipper_Button_Right.X +6		'Mini PF flipper switch
-	If KeyCode = PlungerKey Then Plunger.Fire: StopSound "fx_PlungerPull":PlaySoundAt "fx_Plunger",Plunger
-	If KeyCode = PlungerKey OR KeyCode = LockbarKey Then Controller.Switch(64)=0 :PushButton_002.Z =PushButton_002.Z +6				'FIRE Button, mapped to the right magna save
+	If KeyCode = PlungerKey Then 
+		Plunger.Fire: StopSound "fx_PlungerPull"
+		PlaySoundAt "fx_Plunger",Plunger
+		If UseLaunchButtonForCannon Then Controller.Switch(64)=0
+	End If
+	If KeyCode = RightMagnaSave OR KeyCode = LockbarKey Then Controller.Switch(64)=0 :PushButton_002.Z =PushButton_002.Z +6				'FIRE Button, mapped to the right magna save
 	If keycode = StartGameKey Then Controller.Switch(16)  = 1 :PinCab_Start_Button.Y = PinCab_Start_Button.Y +2 :PinCab_Start_Button_Inner_Ring.Y = PinCab_Start_Button_Inner_Ring.Y +2	
 	If keycode = keyFront Then Controller.Switch(15) = 1 :PinCab_Tournament_Button.Y =PinCab_Tournament_Button.Y +2			'tournament
     If vpmKeyUp(keycode) Then Exit Sub
@@ -995,7 +1008,7 @@ dim ColBall : dim ColBallExists : ColBallExists = False
 dim CageHeight : CageHeight = BellCage_610h.z ' To adjust height of cage, change height of this primitive and the wall "BellCageHeight"
 dim BellRadius:  BellRadius = 224.2836762
 
-dim Bell_DebugOn : Bell_DebugOn = False ' If true, keeps ColBall visible and in position all the time
+dim Bell_DebugOn : Bell_DebugOn = false ' If true, keeps ColBall visible and in position all the time
 
 dim Bell_Mass : Bell_Mass = 1.6
 
@@ -1016,12 +1029,12 @@ Sub InitBell()
 	BellCage_610h.visible=False
 	Bellk.Kick 0,1, 45
 	Bellk.Enabled = False
-	CageBall.ID = 1000 ' this should stop RollingUpdate from working on the caged ball
+	CageBall.userValue = "CageBall" ' this should stop RollingUpdate from working on the caged ball
 	BellY = Bell.Y
 
 	' ColBall Init
 	Set ColBall = ColBallFreezer.CreateSizedBallWithMass (25, Bell_Mass) ' ball radius must be 25
-	ColBall.ID = 999
+	ColBall.userValue = "ColBall"
 	ColBall.Color = rgb(255,0,255)
 	ColBallFreezer.enabled=1 ' Kicker
 	ColBall.Visible = 0
@@ -1059,14 +1072,14 @@ End Sub
 dim NoBallsInBellArea : NoBallsInBellArea = 0
 
 sub BellArea_hit() ' BellArea.BallCntOver is unreliable for this because ColBall is in the area
-	if activeball.id < 999 then 
+	if activeball.userValue <> "ColBall" then 
 		NoBallsInBellArea = NoBallsInBellArea + 1
 		if NoBallsInBellArea = 1 and not ColBallExists then ColBall_Create
 	end If
 end Sub
 
 sub BellArea_unhit() 
-	if activeball.id < 999 then 
+	if activeball.userValue <> "ColBall" then 
 		NoBallsInBellArea = NoBallsInBellArea - 1 
 		if NoBallsInBellArea = 0 then BellArea.TimerInterval = 250 : BellArea.TimerEnabled = True
 	end If
@@ -1135,6 +1148,8 @@ Sub ColBall_Update()
 		ColBall.velx = CageBall.velx
 		ColBall.vely = CageBall.vely
 		ColBall.velz = CageBall.velz
+		
+''		debug.print Round(colball.velz,2)
 
 	end if
 
@@ -1170,21 +1185,22 @@ sub BellMomentumTrigger_hit()
 '	dim aMulty : aMulty = Array(0.2, 0.8, 0.8)
 
 	dim aSpeed : aSpeed = Array(0.0, 5.0, 10.0, 15.0, 20.0, 25.0, 30.0, 35.0)
-	dim aMulty : aMulty = Array(0.19,0.70,1.00, 1.18, 1.28, 1.18, 1.0, 1.0)
+	'dim aMulty : aMulty = Array(0.19,0.70,1.00, 1.18, 1.28, 1.18, 1.0, 1.0)
+	dim aMulty : aMulty = Array(0.19,0.70,1.00, 1.00, 1.00, 1.00, 1.0, 1.0)
 
 	dim dampenamount : dampenamount = LinearEnvelope(speed, aSpeed, aMulty)
 
 	activeball.velX = activeball.velX * dampenamount
 	activeball.velY = activeball.velY * dampenamount
 	activeball.velZ = 0
-
+	''debug.print "dampenamount = "&dampenamount
 end Sub
 
 dim LastBellHitTime : LastBellHitTime = 0 ' Keep track of last hit for cleaner SFX? - only used for debugging atm
 
 '/////////////////////////////  BALL COLLISION SOUND  ////////////////////////////
 Sub OnBallBallCollision(ball1, ball2, velocity)
-	if ball1.id = 999 or ball2.id = 999 then ' 1: if bell collision is detected...
+	if ball1.userValue = "ColBall" or ball2.userValue = "ColBall" then ' 1: if bell collision is detected...
 		BellHit = True						 ' 2: Flag BellHit. This will cause the update to copy velocity from ColBall back to the CageBall
 		LastBellHitTime = gametime
 		if (velocity < 3) then exit sub 		' don't spam bell collision sfx?
@@ -1373,23 +1389,24 @@ Sub sw54_UnHit:Controller.Switch(54) = 0:End Sub
 
 
 
-' ALP4KP: relay sound only on on/off edges (was played on every PWM step)
-Dim Flash121On, Flash131On : Flash121On = False : Flash131On = False
-
 Sub FlashSol121(level)
-	Objlevel(1) = (level/255)^0.75 : FlasherFlash1_Timer
-	If (level > 0) <> Flash121On Then
-		Flash121On = (level > 0)
-		If Flash121On Then Sound_Flash_Relay 1, Flasherflash1 Else Sound_Flash_Relay 0, Flasherflash1
-	End If
+'		Objlevel(1) = level/255 : FlasherFlash1_Timer
+		Objlevel(1) = (level/255)^0.75 : FlasherFlash1_Timer
+		If level >= 254 Then
+			Sound_Flash_Relay 1, Flasherflash1
+		ElseIf level <= 1 Then
+			Sound_Flash_Relay 0, Flasherflash1
+		End If
 End Sub
 
 Sub FlashSol131(level)
-	Objlevel(2) = (level/255)^0.75 : FlasherFlash2_Timer
-	If (level > 0) <> Flash131On Then
-		Flash131On = (level > 0)
-		If Flash131On Then Sound_Flash_Relay 1, Flasherflash2 Else Sound_Flash_Relay 0, Flasherflash2
-	End If
+'		Objlevel(2) = level/255 : FlasherFlash2_Timer
+		Objlevel(2) = (level/255)^0.75 : FlasherFlash2_Timer
+		If level >= 254 Then
+			Sound_Flash_Relay 1, Flasherflash2
+		ElseIf level <= 1 Then
+			Sound_Flash_Relay 0, Flasherflash2
+		End If
 End Sub
 
 Dim TestFlashers, TableRef, FlasherLightIntensity, FlasherFlareIntensity, FlasherBloomIntensity, FlasherOffBrightness
@@ -1399,7 +1416,7 @@ TestFlashers = 0				' *** set this to 1 to check position of flasher object 			*
 Set TableRef = ACDC				' *** change this, if your table has another name       			***
 FlasherLightIntensity = 0.1		' *** lower this, if the VPX lights are too bright (i.e. 0.1)		***
 FlasherFlareIntensity = 0.2		' *** lower this, if the flares are too bright (i.e. 0.1)			***
-FlasherBloomIntensity = 0		'ALP4KP: was 0.1 - bloom quads disabled	' *** lower this, if the blooms are too bright (i.e. 0.1)			***	
+FlasherBloomIntensity = 0.1		' *** lower this, if the blooms are too bright (i.e. 0.1)			***	
 FlasherOffBrightness = 0.3		' *** brightness of the flasher dome when switched off (range 0-2)	***
 								' *********************************************************************
 
@@ -1456,7 +1473,7 @@ End Sub
 Sub RotateFlasher(nr, angle) : angle = ((angle + 360 - objbase(nr).ObjRotZ) mod 180)/30 : objbase(nr).showframe(angle) : objlit(nr).showframe(angle) : End Sub
 
 Sub FlashFlasher(nr)
-	If not objflasher(nr).TimerEnabled Then objflasher(nr).TimerEnabled = True : objflasher(nr).visible = 1 : objbloom(nr).visible = 0 : objlit(nr).visible = 1 : End If
+	If not objflasher(nr).TimerEnabled Then objflasher(nr).TimerEnabled = True : objflasher(nr).visible = 1 : objbloom(nr).visible = 1 : objlit(nr).visible = 1 : End If
 	objflasher(nr).opacity = 1000 *  FlasherFlareIntensity * ObjLevel(nr)^2.5
 	objbloom(nr).opacity = 100 *  FlasherBloomIntensity * ObjLevel(nr)^2.5
 	objlight(nr).IntensityScale = 0.5 * FlasherLightIntensity * ObjLevel(nr)^3
@@ -1572,18 +1589,17 @@ sub NarniaCheck()
 	dim b : for each b in getballs
 		if b.y > 2056 then
 			b.velx = 0 : b.vely = 0 : b.velz = 0
-			if b.id < 999 then ' Regular Ball - drop in shooter lane
+			if b.userValue = "CageBall" then ' bell CageBell
+				b.x = Bellk.x
+				b.y = Bellk.y
+				b.z = CageHeight + 30
+			elseif b.userValue = "ColBall" then	' bell ColBall
+				ColBall_Kill()
+			else
 				b.x = 897
 				b.y = 1650
 				b.z = 65
-			elseif b.id = 1000 then ' bell CageBell
-				b.x = BellK.x
-				b.y = BellK.y
-				b.z = CageHeight + 30
-			elseif b.id = 999 then	' bell ColBall
-				ColBall_Kill()
 			end if
-
 		end If
 	Next
 
@@ -2329,6 +2345,10 @@ End Sub
 Sub dPosts_Hit(idx) 
 	RubbersD.dampen Activeball
 	TargetBouncer Activeball, 1
+End Sub
+
+Sub NoTargetBouncer_Hit(idx)
+	RubbersD.dampen Activeball
 End Sub
 
 Sub dSleeves_Hit(idx) 
@@ -3205,7 +3225,7 @@ Sub RollingUpdate()
 
 	' stop the sound of deleted balls
 	For b = UBound(BOT) + 1 to tnob
-'		if GetBalls(b).id < 999 then ' Bell Collision Ball ID = 999
+'		if GetBalls(b).userValue <> "ColBall" then ' Not Bell Collision Ball
 			' Comment the next line if you are not implementing Dyanmic Ball Shadows
 			If AmbientBallShadowOn = 0 Then BallShadowA(b).visible = 0
 			rolling(b) = False
@@ -3221,7 +3241,7 @@ Sub RollingUpdate()
 	' play the rolling sound for each ball
 
 	For b = 0 to UBound(BOT)
-		if BOT(b).id < 999 then ' Bell Collision Ball ID = 999
+		if BOT(b).userValue <> "ColBall" then ' Not Bell Collision Ball
 			If BallVel(BOT(b)) > 1 AND BOT(b).z < 30 Then
 				rolling(b) = True
 				PlaySound ("BallRoll_" & b), -1, VolPlayfieldRoll(BOT(b)) * BallRollVolume * VolumeDial, AudioPan(BOT(b)), 0, PitchPlayfieldRoll(BOT(b)), 1, 0, AudioFade(BOT(b))
@@ -3448,6 +3468,39 @@ End Function
 '  DROP TARGETS INITIALIZATION
 '******************************************************
 
+Class DropTarget
+  Private m_primary, m_secondary, m_prim, m_sw, m_animate, m_isDropped
+
+  Public Property Get Primary(): Set Primary = m_primary: End Property
+  Public Property Let Primary(input): Set m_primary = input: End Property
+
+  Public Property Get Secondary(): Set Secondary = m_secondary: End Property
+  Public Property Let Secondary(input): Set m_secondary = input: End Property
+
+  Public Property Get Prim(): Set Prim = m_prim: End Property
+  Public Property Let Prim(input): Set m_prim = input: End Property
+
+  Public Property Get Sw(): Sw = m_sw: End Property
+  Public Property Let Sw(input): m_sw = input: End Property
+
+  Public Property Get Animate(): Animate = m_animate: End Property
+  Public Property Let Animate(input): m_animate = input: End Property
+
+  Public Property Get IsDropped(): IsDropped = m_isDropped: End Property
+  Public Property Let IsDropped(input): m_isDropped = input: End Property
+
+  Public default Function init(primary, secondary, prim, sw, animate, isDropped)
+    Set m_primary = primary
+    Set m_secondary = secondary
+    Set m_prim = prim
+    m_sw = sw
+    m_animate = animate
+    m_isDropped = isDropped
+
+    Set Init = Me
+  End Function
+End Class
+
 'Define a variable for each drop target
 Dim DT1, DT2, DT3, DT4, DT5, DT10, DT11, DT12
 
@@ -3467,14 +3520,14 @@ Dim DT1, DT2, DT3, DT4, DT5, DT10, DT11, DT12
 '
 '	Values for annimate: 1 - bend target (hit to primary), 2 - drop target (hit to secondary), 3 - brick target (high velocity hit to secondary), -1 - raise target 
 
-DT1 = Array(sw1, sw1a, sw1p, 1, 0)
-DT2 = Array(sw2, sw2a, sw2p, 2, 0)
-DT3 = Array(sw3, sw3a, sw3p, 3, 0)
-DT4 = Array(sw4, sw4a, sw4p, 4, 0)
-DT5 = Array(sw5, sw5a, sw5p, 5, 0)
-DT10 = Array(sw10, sw10a, sw10p, 10, 0)
-DT11 = Array(sw11, sw11a, sw11p, 11, 0)
-DT12 = Array(sw12, sw12a, sw12p, 12, 0)
+Set DT1 = (new DropTarget)(sw1, sw1a, sw1p, 1, 0, false)
+Set DT2 = (new DropTarget)(sw2, sw2a, sw2p, 2, 0, false)
+Set DT3 = (new DropTarget)(sw3, sw3a, sw3p, 3, 0, false)
+Set DT4 = (new DropTarget)(sw4, sw4a, sw4p, 4, 0, false)
+Set DT5 = (new DropTarget)(sw5, sw5a, sw5p, 5, 0, false)
+Set DT10 = (new DropTarget)(sw10, sw10a, sw10p, 10, 0, false)
+Set DT11 = (new DropTarget)(sw11, sw11a, sw11p, 11, 0, false)
+Set DT12 = (new DropTarget)(sw12, sw12a, sw12p, 12, 0, false)
 
 
 Dim DTArray
@@ -3507,9 +3560,9 @@ Sub DTHit(switch)
 	i = DTArrayID(switch)
 
 	PlayTargetSound
-	DTArray(i)(4) =  DTCheckBrick(Activeball,DTArray(i)(2))
-	If DTArray(i)(4) = 1 or DTArray(i)(4) = 3 or DTArray(i)(4) = 4 Then
-		DTBallPhysics Activeball, DTArray(i)(2).rotz, DTMass
+	DTArray(i).animate =  DTCheckBrick(Activeball,DTArray(i).prim)
+	If DTArray(i).animate = 1 or DTArray(i).animate = 3 or DTArray(i).animate = 4 Then
+		DTBallPhysics Activeball, DTArray(i).prim.rotz, DTMass
 	End If
 	DoDTAnim
 End Sub
@@ -3518,7 +3571,7 @@ Sub DTRaise(switch)
 	Dim i
 	i = DTArrayID(switch)
 
-	DTArray(i)(4) = -1
+	DTArray(i).animate = -1
 	DoDTAnim
 End Sub
 
@@ -3526,14 +3579,14 @@ Sub DTDrop(switch)
 	Dim i
 	i = DTArrayID(switch)
 
-	DTArray(i)(4) = 1
+	DTArray(i).animate = 1
 	DoDTAnim
 End Sub
 
 Function DTArrayID(switch)
 	Dim i
 	For i = 0 to uBound(DTArray) 
-		If DTArray(i)(3) = switch Then DTArrayID = i:Exit Function 
+		If DTArray(i).sw = switch Then DTArrayID = i:Exit Function
 	Next
 End Function
 
@@ -3588,7 +3641,7 @@ End Function
 Sub DoDTAnim()
 	Dim i
 	For i=0 to Ubound(DTArray)
-		DTArray(i)(4) = DTAnimate(DTArray(i)(0),DTArray(i)(1),DTArray(i)(2),DTArray(i)(3),DTArray(i)(4))
+		DTArray(i).animate = DTAnimate(DTArray(i).primary,DTArray(i).secondary,DTArray(i).prim,DTArray(i).sw,DTArray(i).animate)
 	Next
 End Sub
 
@@ -4105,7 +4158,7 @@ Sub LampTimer_Timer()
 	chglamp = Controller.ChangedLamps
 	If Not IsEmpty(chglamp) Then
 		For x = 0 To UBound(chglamp) 			'nmbr = chglamp(x, 0), state = chglamp(x, 1)
-			If ChgLamp(x, 0) = 130 Then 
+			If ChgLamp(ii, 0) = 130 Then 
 				'Debug.print "chgLamp = 130"
 				'Debug.print "LampState(130) = " & LampState(130)
 				'Debug.print "ChgLamp(ii,1) = " & ChgLamp(ii,1)
@@ -4192,11 +4245,6 @@ Sub LampTimer_Timer()
 	'UpdateGIs
 	'Lampz.Update	'update (fading logic only)
 End Sub
-
-' ALP4KP: per-flasher dirty flags for LampzMod
-Dim ModDirty(200), ModNrs, mi
-ModNrs = Array(177,179,180,182,183,185,186,187,188,189,190)
-For mi = 0 To 200 : ModDirty(mi) = True : Next
 
 dim FrameTime, InitFrameTime : InitFrameTime = 0
 LampTimer2.Interval = -1
@@ -4313,7 +4361,6 @@ Sub LampTimer2_Timer()
 	LampzMod 189, f29b		'Thunder Right
 	LampzMod 189, f29c		'Thunder Right
 	LampzMod 190, f30		'Right Ramp
-	For Each mi In ModNrs : ModDirty(mi) = False : Next	'ALP4KP: flasher writes done this frame
 '	LampMod 191, f31 		'Red Dome
 '	LampMod 191, f31a		'Red Dome
 '	LampMod 191, f31b		'Red Dome
@@ -4901,12 +4948,16 @@ End Function
 
 
 
-' ALP4KP: only write flasher objects when their modulation level changed
 Sub LampzMod(nr, object)
-	If Not ModDirty(nr) Then Exit Sub
-	object.IntensityScale = ModulationLevel(nr)/128
-	If TypeName(object) = "Light" Then object.State = Lampz.state(nr)
-	If TypeName(object) = "Flasher" Then object.visible = Lampz.state(nr)
+	Object.IntensityScale = ModulationLevel(nr)/128
+	'Debug.print "ModulationLevel(" & nr & ") = " & ModulationLevel(nr)/128
+	'Debug.print "Lampz.state(" & nr & ") = " & Lampz.state(nr)
+	If TypeName(object) = "Light" Then
+		Object.State = Lampz.state(nr)
+	End If
+	If TypeName(object) = "Flasher" Then
+		Object.visible = Lampz.state(nr)
+	End If
 End Sub
 
 ' Flasher objects
@@ -4938,8 +4989,11 @@ End Sub
 ' Modulated Flasher and Lights objects
 
 Sub SetLampMod(nr, value)
-	If value <> ModulationLevel(nr) Then ModDirty(nr) = True
-	If value > 0 Then Lampz.state(nr) = 1 Else Lampz.state(nr) = 0
+    If value > 0 Then
+		Lampz.state(nr) = 1
+	Else
+		Lampz.state(nr) = 0
+	End If
 	ModulationLevel(nr) = value
 End Sub
 
@@ -4976,53 +5030,49 @@ Else
 	gi_lpf_intensity = 0.6
 End If
 
-' ALP4KP: dirty-checked GI update (was rewriting every GI object, 2x MaterialColor and ColorGradeImage every frame)
-Dim giL130, giL132, giL134, giL136, giLOff
-giL130 = -1 : giL132 = -1 : giL134 = -1 : giL136 = -1 : giLOff = 2
-
 Sub UpdateGIs
-	Dim s130, s132, s134, s136, giOff
-	s130 = Lampz.state(130) : s132 = Lampz.state(132) : s134 = Lampz.state(134) : s136 = Lampz.state(136)
+	'VPM returns an 0-255 range value
 
-	If s130 <> giL130 Then
-		giL130 = s130
-		For Each bulb in GI_Red : bulb.IntensityScale = s130/255 : Next
-		For Each bulb in BLRLights : bulb.IntensityScale = s130/255 : Next
-		bulb2.BlendDisableLighting = s130/255 : bulb4.BlendDisableLighting = s130/255 : bulb6.BlendDisableLighting = s130/255
-		MaterialColor "TrainRed", RGB(s130, s130, s130)
-	End If
+	'130 gi red
+'	For each bulb in GI_Red: bulb.Intensity = Lampz.state(130)*gi_red_intensity: Next
+	For each bulb in GI_Red: bulb.IntensityScale = Lampz.state(130)/255: Next
+	For Each bulb in BLRLights: bulb.IntensityScale=Lampz.state(130)/255:Next
+	bulb2.BlendDisableLighting = Lampz.state(130)/255
+	bulb4.BlendDisableLighting = Lampz.state(130)/255
+	bulb6.BlendDisableLighting = Lampz.state(130)/255
+	MaterialColor "TrainRed", RGB(Lampz.state(130),Lampz.state(130), Lampz.state(130))
 
-	If s132 <> giL132 Then
-		giL132 = s132
-		For Each bulb in GI_Blue : bulb.IntensityScale = s132/255 : Next
-		For Each bulb in BLBLights : bulb.IntensityScale = s132/255 : Next
-		bulb1.BlendDisableLighting = s132/255 : bulb3.BlendDisableLighting = s132/255
-		bulb5.BlendDisableLighting = s132/255 : bulb7.BlendDisableLighting = s132/255
-		MaterialColor "TrainBlue", RGB(s132, s132, s132)
-	End If
+	'132 gi blue
+'	For each bulb in GI_Blue: bulb.Intensity = Lampz.state(132)*gi_blue_intensity: Next
+	For each bulb in GI_Blue: bulb.IntensityScale = Lampz.state(132)/255: Next
+	For Each bulb in BLBLights: bulb.IntensityScale=Lampz.state(132)/255:Next
+	bulb1.BlendDisableLighting = Lampz.state(132)/255
+	bulb3.BlendDisableLighting = Lampz.state(132)/255
+	bulb5.BlendDisableLighting = Lampz.state(132)/255
+	bulb7.BlendDisableLighting = Lampz.state(132)/255
+	MaterialColor "TrainBlue", RGB(Lampz.state(132),Lampz.state(132), Lampz.state(132))
 
-	If s134 <> giL134 Then
-		giL134 = s134
-		For Each bulb in GI_LowPF : bulb.IntensityScale = s134/255 : Next
-		light16.IntensityScale = s134/255 : light19.IntensityScale = s134/255
-		light44.IntensityScale = s134/255 : light45.IntensityScale = s134/255
-	End If
+	'134 gi low pf
+'	For each bulb in GI_LowPF: bulb.Intensity = Lampz.state(134)*gi_lpf_intensity: Next
+	For each bulb in GI_LowPF: bulb.IntensityScale = Lampz.state(134)/255: Next
+	light16.intensityScale = Lampz.state(134)/255
+	light19.intensityScale = Lampz.state(134)/255
+	light44.intensityScale = Lampz.state(134)/255
+	light45.intensityScale = Lampz.state(134)/255
 
-	If s136 <> giL136 Then
-		giL136 = s136
-		For Each bulb in GI_White : bulb.IntensityScale = s136/255 : Next
-	End If
 
-	giOff = (s130 = 0 And s132 = 0 And s136 = 0)
-	If giOff <> giLOff Then
-		giLOff = giOff
-		If giOff Then
-			ACDC.ColorGradeImage = "ColorGrade_off" : LM_Translite.IntensityScale = 0
-			For Each bulb in BandMembersPoster : bulb.IntensityScale = 0 : Next
-		Else
-			ACDC.ColorGradeImage = "ColorGrade_on" : LM_Translite.IntensityScale = 1
-			For Each bulb in BandMembersPoster : bulb.IntensityScale = 1 : Next
-		End If
+	'136 gi white
+	For each bulb in GI_White: bulb.IntensityScale = Lampz.state(136)/255: Next
+
+	'change colorgrade when gi is off
+	If Lampz.state(130) = 0 AND Lampz.state(132) = 0 AND Lampz.state(136) = 0 Then
+'		ACDC.ColorGradeImage="ColorGrade_off":Translite.Blenddisablelighting=0.2:For Each bulb in BandMembersPoster: bulb.IntensityScale=0 :Next
+		ACDC.ColorGradeImage="ColorGrade_off":LM_Translite.intensityscale=0:For Each bulb in BandMembersPoster: bulb.IntensityScale=0 :Next
+'	ElseIf Lampz.state(130) > 0 AND Lampz.state(132) = 0 AND Lampz.state(134) > 0  AND Lampz.state(136) = 0 Then ACDC.ColorGradeImage="ColorGrade_red"
+'	ElseIf Lampz.state(130) = 0 AND Lampz.state(132) > 0 AND Lampz.state(134) = 0  AND Lampz.state(136) = 0 Then ACDC.ColorGradeImage="ColorGrade_blue"
+	Else
+'		ACDC.ColorGradeImage="ColorGrade_on":Translite.Blenddisablelighting=4:For Each bulb in BandMembersPoster: bulb.IntensityScale=1:Next
+		ACDC.ColorGradeImage="ColorGrade_on":LM_Translite.intensityscale=1:For Each bulb in BandMembersPoster: bulb.IntensityScale=1:Next
 	End If
 End Sub
 
@@ -5317,17 +5367,23 @@ class cAnimation2
 
         if deltaX <> 0 then 
             u = (t - KeyX(i)) / deltaX
-        else u = 0 end if
+        else
+            u = 0
+        end if
 
         z1 = (KeyX(i) - KeyX(i-1)) : z2 = (KeyX(i) - KeyX(i-1) )
         if z1 <> 0 and z2 <> 0 then ' check div0
             Keygrad1 = 0.5 * (KeyY(i) - KeyY(i-1)) / z1 + 0.5 * (KeyY(i+1) - KeyY(i) ) / z2
-        else keygrad1 = 0 end if
+        else
+            keygrad1 = 0
+        end if
 
         z1 = (KeyX(i+1) - KeyX(i)) : z2 = (KeyX(i+1) - KeyX(i) )
         if z1 <> 0 and z2 <> 0 then 
             Keygrad2 = 0.5 * (KeyY(i+1) - KeyY(i)) / z1 + 0.5 * (KeyY(i+2) - KeyY(i+1) ) / z2
-        else keygrad2 = 0 end if
+        else
+            keygrad2 = 0
+        end if
 
         if i >= uBound(KeyX)-1 then t = 0 : Lock = Not LoopAnim ' animation is done, reset time to 0
 

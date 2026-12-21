@@ -6,7 +6,7 @@ ExecuteGlobal GetTextFile("controller.vbs")
 If Err Then MsgBox "Can't open controller.vbs"
 On Error Goto 0
 
-Const cGameName="Centaur",UseSolenoids=2,UseLamps=1,UseGI=0,SSolenoidOn="SolOn",SSolenoidOff="SolOff",SFlipperOn="fx_Flipperup",SFlipperOff="fx_Flipperdown"
+Const cGameName="Centaur",UseSolenoids=2,UseLamps=0,UseGI=0,SSolenoidOn="SolOn",SSolenoidOff="SolOff",SFlipperOn="fx_Flipperup",SFlipperOff="fx_Flipperdown"
 Const SCoin="coin"
 
 
@@ -179,7 +179,11 @@ Sub Table1_Init
 		.ShowDMDOnly=1
 		.ShowFrame=0
 		.ShowTitle=0
-		.hidden = 1
+		If UseFlexDMD Then
+			.hidden = 1
+		Else
+			.hidden = 0
+		End If
 		If UseFlexDMD Then ExternalEnabled = .Games(cGameName).Settings.Value("showpindmd")
 		If UseFlexDMD Then .Games(cGameName).Settings.Value("showpindmd") = 0
 		If Err Then MsgBox Err.Description

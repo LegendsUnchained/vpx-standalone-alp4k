@@ -1,0 +1,24 @@
+---
+backglassBundled: true
+backglassChecksum: "D4778894602A235846D12E71D0506CD6"
+backglassNotes: "'included with table download'"
+fps: 60
+romChecksum: "AFB20FE66E2FDD0948CB35FBE1C634B7"
+romNotes: "Download - 'robot.zip'"
+romVPSId: "wTPqeQD-vF"
+tableNotes: "Download - 'Grinch's How to Steal Christmas.zip'"
+tableVPSId: "LtWhgFTwJY"
+tagline: "'Inside a snowflake, like the one on your sleeve, there happened a story you must see to believe.'"
+testers:
+  - "Rocjr73"
+  - "PBW23"
+  - "Missile Toad"
+  - "Curt"
+vpxArchiveFormat: "zip"
+vpxChecksum:
+  - "67707C95687EA2EBDBD842A730FE15C4"
+  - "998C535A97E6549997D11819D4D6730C"
+vpxExtractExtra:
+  - "Grinch's How to Steal Christmas/Music"
+  - "Grinch's How to Steal Christmas/Tables/Grinch"
+vpxVPSId: "Ea9sHIUZOd"

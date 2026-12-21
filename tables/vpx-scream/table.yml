@@ -1,0 +1,16 @@
+---
+fps: 60
+pupArchiveFormat: "zip"
+pupArchiveRoot: "SCREAM vpx 1.0/SCREAM"
+pupBundled: true
+pupChecksum: "3CC62881D603DB20AF1382FBBA4242F7"
+pupNotes: "Pup Pack is included with table download"
+pupRequired: true
+pupVersion: "1.0"
+tableNotes: "Download - 'Scream vpx 1.0.zip'"
+tableVPSId: "AHlwtbi0zu"
+tagline: "Don't Answer The Door, Don't Leave The House, Don't Answer The Phone, But Most Of All, Don't SCREAM."
+testers:
+  - "Rocjr73"
+vpxChecksum: "F927C7C4289CFAB6079DD2AA5DD102BD"
+vpxVPSId: "3ipKG7yTdU"
