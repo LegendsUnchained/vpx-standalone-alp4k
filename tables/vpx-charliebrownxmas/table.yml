@@ -1,0 +1,22 @@
+---
+backglassChecksum: "464B6A96F4332376045A49B0BD30B193"
+backglassNotes: "Download - 'Charlie Brown Christmas (Original 2023) full dmd.zip'"
+backglassVPSId: "AmZe9o8PoK"
+fps: 60
+postInstallRename:
+  - source: "Charlie Brown"
+    destination: "music/Charlie Brown"
+specialDMDArchiveFormat: "zip"
+specialDMDArchiveRoot: "Charlie Brown"
+specialDMDChecksum: "03970349F06B2133E5DB7DD270E31ED2"
+specialDMDNotes: "Download - 'Charlie Brown.zip' (This is the Music for  the table)"
+specialDMDType: "FlexDMD"
+specialDMDUrlOverride: "https://mega.nz/file/OlxBjQhT#KDd7S0lwggnvgVHcYtwH1dM-kh50TYoejAiAKJ9tya0"
+specialDMDVersion: "1.4"
+tableNotes: "Download - 'Charlie Brown Christmas, A (Original 2023) 1.4.zip'"
+tableVPSId: "h_ybvlm_VJ"
+tagline: "'That's what Christmas is all about, Charlie Brown!'"
+testers:
+  - "Rocjr73"
+vpxChecksum: "18065EB168CCE89C28C9CAB868B6B7F9"
+vpxVPSId: "IW7Z0lOheZ"
